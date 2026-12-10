@@ -37,6 +37,7 @@
     "corpus:decoder-fidelity": "forge script script/LeanDecoderFidelity.s.sol --tc LeanDecoderFidelity --gas-limit 9223372036854775807 --sig 'run(uint256)'",
     "corpus:mutants": "forge script script/LeanEnforcementMutation.s.sol --tc LeanEnforcementMutation --gas-limit 9223372036854775807",
     "decoder-fidelity": "bun tools/decoder-fidelity.ts",
+    "deploy:policy-enforcer-external": "forge script script/DeployPolicyEnforcerExternal.s.sol --tc DeployPolicyEnforcerExternal --broadcast",
     "differential": "bun tools/differential.ts",
     "mutate": "bun tools/mutate.ts"
   }
