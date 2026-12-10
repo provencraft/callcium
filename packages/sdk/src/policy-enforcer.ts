@@ -466,9 +466,9 @@ function evaluateContextTest(enforcement: Enforcement, ruleOffset: number): Test
 // Hint chain resolution
 ///////////////////////////////////////////////////////////////////////////
 
-/** Advance `from` by the offset word at `at`. */
-function follow(callData: Uint8Array, from: number, at: number): ReadResult<number> {
-  const word = readPointer(callData, at);
+/** Advance `from` by the offset word at `head`. */
+function follow(callData: Uint8Array, from: number, head: number): ReadResult<number> {
+  const word = readPointer(callData, head);
   if (typeof word !== "number") return word;
   if (word > callData.length - from) {
     return { code: "CALLDATA_OUT_OF_BOUNDS" };

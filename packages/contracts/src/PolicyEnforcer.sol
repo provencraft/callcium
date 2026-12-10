@@ -478,11 +478,10 @@ library PolicyEnforcer {
         }
     }
 
-    /// @dev Returns `from` advanced by the offset word at `at`.
-    /// @dev Requires `from <= at`, which makes the load's own bounds check cover `from` as well and leaves the
+    /// @dev Requires `from <= head`, which makes the load's own bounds check cover `from` as well and leaves the
     /// comparison below sufficient to rule out a wrapping sum.
-    function _follow(bytes calldata callData, uint256 from, uint256 at) private pure returns (uint256) {
-        uint256 offset = uint256(CalldataReader.loadWord(callData, at));
+    function _follow(bytes calldata callData, uint256 from, uint256 head) private pure returns (uint256) {
+        uint256 offset = uint256(CalldataReader.loadWord(callData, head));
         require(offset <= callData.length - from, CalldataReader.CalldataOutOfBounds());
         unchecked {
             return from + offset;
