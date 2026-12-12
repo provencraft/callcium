@@ -28,11 +28,6 @@ function checkOperandRange(value: bigint): bigint {
   return value;
 }
 
-/** Strip an optional 0x prefix and validate a 40-hex-char (20-byte) address body. */
-function addressBody(value: string): string {
-  return toAddress(value).slice(2);
-}
-
 /**
  * Require an operand that reached the builder untyped to be a bigint and return it.
  * @throws {CallciumError} When the operand is of another type, as a JavaScript `number` is.
@@ -55,14 +50,12 @@ function encodeWord(value: ScalarValue): Uint8Array {
 
   if (typeof value === "string") {
     // Address encoding: validate 20-byte hex and right-align into 32 bytes.
-    word.set(hexToBytes(addressBody(value)), 12);
+    word.set(hexToBytes(toAddress(value)), 12);
     return word;
   }
 
-  requireBigint(value);
-
   // A negative operand occupies the word in two's complement, which is the signed target's encoding.
-  let bigValue = checkOperandRange(value);
+  let bigValue = checkOperandRange(requireBigint(value));
   for (let i = 31; i >= 0; i--) {
     word[i] = Number(bigValue & 0xffn);
     bigValue >>= 8n;
@@ -70,12 +63,17 @@ function encodeWord(value: ScalarValue): Uint8Array {
   return word;
 }
 
+/** Pack an operator code and its operands, one 32-byte word each. */
+function packOp(opCode: number, values: readonly ScalarValue[]): Hex {
+  const buffer = new Uint8Array(1 + 32 * values.length);
+  buffer[0] = opCode;
+  values.forEach((value, index) => buffer.set(encodeWord(value), 1 + 32 * index));
+  return bytesToHex(buffer);
+}
+
 /** Pack a scalar value as a hex operator payload (opCode byte + 32-byte word). */
 function singleOp(opCode: number, value: ScalarValue): Hex {
-  const buffer = new Uint8Array(33);
-  buffer[0] = opCode;
-  buffer.set(encodeWord(value), 1);
-  return bytesToHex(buffer);
+  return packOp(opCode, [value]);
 }
 
 /** Pack a range operator (opCode byte + min word + max word). */
@@ -86,11 +84,7 @@ function rangeOp(opCode: number, min: bigint, max: bigint): Hex {
   if (minValue > maxValue) {
     throw new CallciumError("INVALID_RANGE", `Range min (${minValue}) must not exceed max (${maxValue})`);
   }
-  const buffer = new Uint8Array(65);
-  buffer[0] = opCode;
-  buffer.set(encodeWord(minValue), 1);
-  buffer.set(encodeWord(maxValue), 33);
-  return bytesToHex(buffer);
+  return packOp(opCode, [minValue, maxValue]);
 }
 
 /** The `source` bits of an operator code whose operand is a context property. */
@@ -112,7 +106,7 @@ function setOp(opCode: number, values: readonly ScalarValue[]): Hex {
   const words = values.map((value) => {
     if (typeof value === "bigint") return BigInt.asUintN(256, checkOperandRange(value));
     if (typeof value === "boolean") return value ? 1n : 0n;
-    if (typeof value === "string") return BigInt("0x" + addressBody(value));
+    if (typeof value === "string") return BigInt(toAddress(value));
     return requireBigint(value);
   });
 
@@ -121,13 +115,7 @@ function setOp(opCode: number, values: readonly ScalarValue[]): Hex {
   if (deduped.length === 0) {
     throw new CallciumError("EMPTY_SET", "Set must contain at least one value");
   }
-
-  const buffer = new Uint8Array(1 + deduped.length * 32);
-  buffer[0] = opCode;
-  for (let i = 0; i < deduped.length; i++) {
-    buffer.set(encodeWord(deduped[i]!), 1 + i * 32);
-  }
-  return bytesToHex(buffer);
+  return packOp(opCode, deduped);
 }
 
 ///////////////////////////////////////////////////////////////////////////

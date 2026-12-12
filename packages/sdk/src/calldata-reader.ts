@@ -1,3 +1,4 @@
+import { readU32 } from "./bytes";
 import { toBigInt } from "./operators";
 
 import type { NavigationViolationCode } from "./types";
@@ -45,7 +46,7 @@ export function readPointer(callData: Uint8Array, head: number): ReadResult<numb
     for (let i = 0; i < 28; i++) {
       if (word[i] !== 0) return { code: "CALLDATA_OUT_OF_BOUNDS" };
     }
-    return ((word[28]! << 24) | (word[29]! << 16) | (word[30]! << 8) | word[31]!) >>> 0;
+    return readU32(word, 28);
   }
   return word; // propagate CALLDATA_OUT_OF_BOUNDS
 }

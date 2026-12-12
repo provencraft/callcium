@@ -1,7 +1,7 @@
 import { concatBytes } from "@noble/hashes/utils.js";
 
 import { readU16 } from "./bytes";
-import { DescriptorFormat as DF } from "./constants";
+import { DescriptorFormat as DF, fieldMax } from "./constants";
 import { Descriptor, readNode } from "./descriptor";
 import { CallciumError } from "./errors";
 import { lookupTypeCode } from "./operators";
@@ -13,11 +13,10 @@ import type { DecodedDescriptor, DecodedNode } from "./types";
 // Splitting helpers
 ///////////////////////////////////////////////////////////////////////////
 
-/**
- * Collect the positions of depth-0 commas in input[start..end). Commas inside `()` or `[]` are skipped.
- */
-function commaPositions(input: string, start: number, end: number): number[] {
-  const positions: number[] = [];
+/** Split input[start..end) at its depth-0 commas, those outside `()` and `[]`, into `[start, end)` segments. */
+function splitTopLevel(input: string, start: number, end: number): Array<[number, number]> {
+  const segments: Array<[number, number]> = [];
+  let segmentStart = start;
   let depth = 0;
   for (let i = start; i < end; i++) {
     const char = input[i];
@@ -29,13 +28,15 @@ function commaPositions(input: string, start: number, end: number): number[] {
       }
       depth--;
     } else if (char === "," && depth === 0) {
-      positions.push(i);
+      segments.push([segmentStart, i]);
+      segmentStart = i + 1;
     }
   }
   if (depth !== 0) {
     throw new CallciumError("MALFORMED_TYPE_STRING", `Unclosed '${input.slice(start, end)}'`);
   }
-  return positions;
+  segments.push([segmentStart, end]);
+  return segments;
 }
 
 ///////////////////////////////////////////////////////////////////////////
@@ -43,7 +44,7 @@ function commaPositions(input: string, start: number, end: number): number[] {
 ///////////////////////////////////////////////////////////////////////////
 
 /** Widest number a type string can spell: the array length field is the widest field one feeds. */
-const MAX_TYPE_STRING_NUMBER = 256 ** DF.ARRAY_LENGTH_SIZE - 1;
+const MAX_TYPE_STRING_NUMBER = fieldMax(DF.ARRAY_LENGTH_SIZE);
 
 /**
  * Parse a decimal integer from input[start..end).
@@ -103,23 +104,11 @@ function parseTuple(input: string, start: number, end: number): Uint8Array {
     throw new CallciumError("MALFORMED_TYPE_STRING", `Unexpected characters after ')' at position ${closeIndex + 1}`);
   }
 
-  const innerStart = start + 1;
-  const innerEnd = closeIndex;
-  const commas = commaPositions(input, innerStart, innerEnd);
-
-  const segments: Array<[number, number]> = [];
-  let segmentStart = innerStart;
-  for (const comma of commas) {
-    segments.push([segmentStart, comma]);
-    segmentStart = comma + 1;
-  }
-  segments.push([segmentStart, innerEnd]);
-
   // An empty tuple has no fields to parse; the tuple builder rejects the count.
-  if (segments.length === 1 && segments[0]![0] === segments[0]![1]) return tuple([]);
+  if (closeIndex === start + 1) return tuple([]);
 
-  const fieldDescs = segments.map(([fieldStart, fieldEnd]) => parseType(input, fieldStart, fieldEnd));
-  return tuple(fieldDescs);
+  const segments = splitTopLevel(input, start + 1, closeIndex);
+  return tuple(segments.map(([fieldStart, fieldEnd]) => parseType(input, fieldStart, fieldEnd)));
 }
 
 ///////////////////////////////////////////////////////////////////////////
@@ -215,16 +204,7 @@ function fromTypes(typesCsv: string): Uint8Array {
     return new Uint8Array([DF.VERSION, 0x00]);
   }
 
-  const commas = commaPositions(typesCsv, 0, typesCsv.length);
-
-  const segments: Array<[number, number]> = [];
-  let segStart = 0;
-  for (const comma of commas) {
-    segments.push([segStart, comma]);
-    segStart = comma + 1;
-  }
-  segments.push([segStart, typesCsv.length]);
-
+  const segments = splitTopLevel(typesCsv, 0, typesCsv.length);
   const paramDescs = segments.map(([start, end]) => parseType(typesCsv, start, end));
   if (paramDescs.length > DF.MAX_PARAMS) {
     throw new CallciumError("TOO_MANY_PARAMS", `Parameter count ${paramDescs.length} exceeds maximum ${DF.MAX_PARAMS}`);
@@ -247,7 +227,7 @@ function parseNode(data: Uint8Array, offset: number, depth: number, base: number
   const { typeCode: code, staticWords, nodeLength } = readNode(data, offset);
   const info = lookupTypeCode(code);
   const isDynamic = staticWords === 0;
-  const staticSize = isDynamic ? 0 : staticWords * 32;
+  const staticSize = staticWords * 32;
   const nodeEnd = offset + nodeLength;
   const span = { start: base + offset, end: base + nodeEnd };
 
@@ -350,9 +330,7 @@ export function decodeDescriptor(data: Uint8Array, base = 0): DecodedDescriptor 
     throw new CallciumError("UNSUPPORTED_VERSION", `Version ${version} is not supported (expected ${DF.VERSION})`);
   }
 
-  if (data.length < DF.HEADER_SIZE) {
-    throw new CallciumError("MALFORMED_HEADER", "Descriptor too short for header");
-  }
+  const declaredCount = Descriptor.paramCount(data);
 
   const params: DecodedNode[] = [];
   let cursor: number = DF.HEADER_SIZE;
@@ -368,7 +346,6 @@ export function decodeDescriptor(data: Uint8Array, base = 0): DecodedDescriptor 
     cursor = next;
   }
 
-  const declaredCount = data[DF.HEADER_PARAMCOUNT_OFFSET]!;
   if (params.length !== declaredCount) {
     throw new CallciumError(
       "PARAM_COUNT_MISMATCH",

@@ -2,13 +2,13 @@ import { bigintToHex, hexToBytes, readU16, readU32, toAddress, toHex } from "./b
 import { loadWord, readLength, readPointer } from "./calldata-reader";
 import {
   comparisonOf,
-  findContextProperty,
   formatCode,
   isComparisonCode,
   isQuantifierCode,
   isScopeCode,
   isSourceCode,
   LoopQuantifier,
+  lookupContextProperty,
   MAX_CONTEXT_PROPERTY_ID,
   Op,
   PolicyFormat as PF,
@@ -72,7 +72,7 @@ type Enforcement = {
 function contextWords(context: Context | undefined): ContextWords {
   const words: (bigint | undefined)[] = [];
   for (let propertyId = 0; propertyId <= MAX_CONTEXT_PROPERTY_ID; propertyId++) {
-    const info = findContextProperty(propertyId)!;
+    const info = lookupContextProperty(propertyId);
     const value: unknown = context?.[info.contextKey];
     words.push(value === undefined ? undefined : contextValueToWord(info.contextKey, info.typeCode, value));
   }
@@ -197,24 +197,19 @@ function enforce(policy: Hex, callData: Hex, context?: Context): void {
 // Group and rule evaluation
 ///////////////////////////////////////////////////////////////////////////
 
+/** A violation without its root location. */
+type Unrooted<V> = V extends Violation ? Omit<V, "group" | "rule"> : never;
+
 /** A violation of a test, before its root location is known. */
-type TestViolation =
+type TestViolation = Unrooted<
   Exclude<
     Violation,
     { code: "MISSING_SELECTOR" | "SELECTOR_MISMATCH" | "QUANTIFIER_LIMIT_EXCEEDED" | "QUANTIFIER_NO_MATCH" }
-  > extends infer V
-    ? V extends Violation
-      ? Omit<V, "group" | "rule">
-      : never
-    : never;
+  >
+>;
 
 /** A violation of a loop rule, before its root location is known. */
-type LoopViolation =
-  Exclude<Violation, { code: "MISSING_SELECTOR" | "SELECTOR_MISMATCH" }> extends infer V
-    ? V extends Violation
-      ? Omit<V, "group" | "rule">
-      : never
-    : never;
+type LoopViolation = Unrooted<Exclude<Violation, { code: "MISSING_SELECTOR" | "SELECTOR_MISMATCH" }>>;
 
 /** Evaluate the root group at `groupOffset`, returning its first violation, or null when every rule passes. */
 function evaluateGroup(
@@ -531,12 +526,7 @@ function resolveOperand(
   ruleOffset: number,
 ): bigint | null | undefined {
   const source = sourceOf(opCode);
-  if (!isSourceCode(source))
-    throw new CallciumError(
-      "UNKNOWN_OPERATOR",
-      `Unknown operator code ${formatCode(opCode & ~Op.NOT, PF.RULE_OPCODE_SIZE)}`,
-      ruleOffset,
-    );
+  if (!isSourceCode(source)) unknownOperator(opCode, ruleOffset);
   switch (source) {
     case Source.CONSTANT:
       return undefined;
@@ -563,54 +553,48 @@ function applyOperator(
   ruleOffset: number,
 ): boolean {
   const comparison = comparisonOf(opCode);
-  if (!isComparisonCode(comparison))
-    throw new CallciumError(
-      "UNKNOWN_OPERATOR",
-      `Unknown operator code ${formatCode(opCode & ~Op.NOT, PF.RULE_OPCODE_SIZE)}`,
-      ruleOffset,
-    );
-  const operand = () => contextOperand ?? loadOperand(policy, dataOffset, typeCode);
-  const upper = () => loadOperand(policy, dataOffset + operandWidth(typeCode)!, typeCode);
+  if (!isComparisonCode(comparison)) unknownOperator(opCode, ruleOffset);
+  const operand = contextOperand ?? loadOperand(policy, dataOffset, typeCode);
   let result: boolean;
 
   switch (comparison) {
     case Op.EQ:
     case Op.LENGTH_EQ:
-      result = value === operand();
+      result = value === operand;
       break;
     case Op.GT:
     case Op.LENGTH_GT:
-      result = compareTyped(value, operand(), typeCode) > 0;
+      result = compareTyped(value, operand, typeCode) > 0;
       break;
     case Op.LT:
     case Op.LENGTH_LT:
-      result = compareTyped(value, operand(), typeCode) < 0;
+      result = compareTyped(value, operand, typeCode) < 0;
       break;
     case Op.GTE:
     case Op.LENGTH_GTE:
-      result = compareTyped(value, operand(), typeCode) >= 0;
+      result = compareTyped(value, operand, typeCode) >= 0;
       break;
     case Op.LTE:
     case Op.LENGTH_LTE:
-      result = compareTyped(value, operand(), typeCode) <= 0;
+      result = compareTyped(value, operand, typeCode) <= 0;
       break;
     case Op.BETWEEN:
     case Op.LENGTH_BETWEEN:
-      result = compareTyped(value, operand(), typeCode) >= 0 && compareTyped(value, upper(), typeCode) <= 0;
+      result =
+        compareTyped(value, operand, typeCode) >= 0 &&
+        compareTyped(value, loadOperand(policy, dataOffset + operandWidth(typeCode)!, typeCode), typeCode) <= 0;
       break;
     case Op.IN:
       result = isIn(value, typeCode, policy, dataOffset, dataLength);
       break;
-    case Op.BITMASK_ALL: {
-      const mask = operand();
-      result = (value & mask) === mask;
+    case Op.BITMASK_ALL:
+      result = (value & operand) === operand;
       break;
-    }
     case Op.BITMASK_ANY:
-      result = (value & operand()) !== 0n;
+      result = (value & operand) !== 0n;
       break;
     case Op.BITMASK_NONE:
-      result = (value & operand()) === 0n;
+      result = (value & operand) === 0n;
       break;
     default:
       return comparison satisfies never;
@@ -619,12 +603,19 @@ function applyOperator(
   return (opCode & Op.NOT) !== 0 ? !result : result;
 }
 
+function unknownOperator(opCode: number, ruleOffset: number): never {
+  throw new CallciumError(
+    "UNKNOWN_OPERATOR",
+    `Unknown operator code ${formatCode(opCode & ~Op.NOT, PF.RULE_OPCODE_SIZE)}`,
+    ruleOffset,
+  );
+}
+
 /** Compare two 256-bit values, using two's complement interpretation for signed type codes. */
 function compareTyped(value: bigint, operand: bigint, typeCode: number): number {
   if (isSigned(typeCode)) {
-    const signedValue = BigInt.asIntN(256, value);
-    const signedOperand = BigInt.asIntN(256, operand);
-    return signedValue < signedOperand ? -1 : signedValue > signedOperand ? 1 : 0;
+    value = BigInt.asIntN(256, value);
+    operand = BigInt.asIntN(256, operand);
   }
   return value < operand ? -1 : value > operand ? 1 : 0;
 }

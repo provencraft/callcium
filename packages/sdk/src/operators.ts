@@ -30,10 +30,9 @@ export function toBigInt(bytes: Uint8Array, offset = 0): bigint {
 /** Type code of the type a length compares as, `uint32`. */
 export const LENGTH_TYPE = 0x04;
 
-/** Return true when the operator code (with or without NOT flag) is a LENGTH_* variant. */
-export function isLengthOp(opCode: number): boolean {
-  const base = comparisonOf(opCode);
-  return base >= Op.LENGTH_EQ && base <= Op.LENGTH_BETWEEN;
+/** Return true when the comparison is a LENGTH_* variant. */
+export function isLengthOp(opBase: number): boolean {
+  return opBase >= Op.LENGTH_EQ && opBase <= Op.LENGTH_BETWEEN;
 }
 
 /** Return true when the operator admits a context property operand: EQ, GT, LT, GTE or LTE. */

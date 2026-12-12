@@ -9,7 +9,7 @@ description: "Protocol constants, enums, and lookup helpers."
 
 Map an operator code to its display label. Strips the NOT flag automatically. A context source adds ` ctx`.
 
-[Git Source](https://github.com/provencraft/callcium/blob/main/packages/sdk/src/constants.ts#L364)
+[Git Source](https://github.com/provencraft/callcium/blob/main/packages/sdk/src/constants.ts#L366)
 
 ```ts
 function lookupOp(code: number): OpInfo;
@@ -29,7 +29,7 @@ function lookupOp(code: number): OpInfo;
 
 Map a scope code to its display label.
 
-[Git Source](https://github.com/provencraft/callcium/blob/main/packages/sdk/src/constants.ts#L238)
+[Git Source](https://github.com/provencraft/callcium/blob/main/packages/sdk/src/constants.ts#L240)
 
 ```ts
 function lookupScope(code: number): ScopeInfo;
@@ -49,7 +49,7 @@ function lookupScope(code: number): ScopeInfo;
 
 Map a loop quantifier code to its display label.
 
-[Git Source](https://github.com/provencraft/callcium/blob/main/packages/sdk/src/constants.ts#L277)
+[Git Source](https://github.com/provencraft/callcium/blob/main/packages/sdk/src/constants.ts#L279)
 
 ```ts
 function lookupQuantifier(code: number): QuantifierInfo;
@@ -69,7 +69,7 @@ function lookupQuantifier(code: number): QuantifierInfo;
 
 Map a context property code to its display label and ABI type code.
 
-[Git Source](https://github.com/provencraft/callcium/blob/main/packages/sdk/src/constants.ts#L193)
+[Git Source](https://github.com/provencraft/callcium/blob/main/packages/sdk/src/constants.ts#L195)
 
 ```ts
 function lookupContextProperty(code: number): ContextPropertyInfo;
@@ -89,7 +89,7 @@ function lookupContextProperty(code: number): ContextPropertyInfo;
 
 Map a raw type code byte to its ABI type label, structural category, and dynamism.
 
-[Git Source](https://github.com/provencraft/callcium/blob/main/packages/sdk/src/operators.ts#L267)
+[Git Source](https://github.com/provencraft/callcium/blob/main/packages/sdk/src/operators.ts#L266)
 
 ```ts
 function lookupTypeCode(code: number): TypeCodeInfo;
@@ -111,100 +111,100 @@ function lookupTypeCode(code: number): TypeCodeInfo;
 
 Callcium policy operator codes, with the NOT flag and the operand source fields.
 
-[Git Source](https://github.com/provencraft/callcium/blob/main/packages/sdk/src/constants.ts#L311)
+[Git Source](https://github.com/provencraft/callcium/blob/main/packages/sdk/src/constants.ts#L313)
 
 ### Source
 
 Operand source: constant values, or a context property.
 
-[Git Source](https://github.com/provencraft/callcium/blob/main/packages/sdk/src/constants.ts#L322)
+[Git Source](https://github.com/provencraft/callcium/blob/main/packages/sdk/src/constants.ts#L324)
 
 ### TypeCode
 
 ABI type code ranges and sentinel values for the descriptor format.
 
-[Git Source](https://github.com/provencraft/callcium/blob/main/packages/sdk/src/constants.ts#L129)
+[Git Source](https://github.com/provencraft/callcium/blob/main/packages/sdk/src/constants.ts#L131)
 
 ### Scope
 
 Rule scope discriminant: context (EVM environment), calldata (ABI payload) or loop (array elements).
 
-[Git Source](https://github.com/provencraft/callcium/blob/main/packages/sdk/src/constants.ts#L215)
+[Git Source](https://github.com/provencraft/callcium/blob/main/packages/sdk/src/constants.ts#L217)
 
 ### LoopQuantifier
 
 Loop quantifier: the body holds for every element (`ALL`) or for some element (`ANY`).
 
-[Git Source](https://github.com/provencraft/callcium/blob/main/packages/sdk/src/constants.ts#L254)
+[Git Source](https://github.com/provencraft/callcium/blob/main/packages/sdk/src/constants.ts#L256)
 
 ### ContextProperty
 
 Well-known context property IDs for context-scope rules.
 
-[Git Source](https://github.com/provencraft/callcium/blob/main/packages/sdk/src/constants.ts#L163)
+[Git Source](https://github.com/provencraft/callcium/blob/main/packages/sdk/src/constants.ts#L165)
 
 ### Operands
 
 Operand count category of an operator.
 
-[Git Source](https://github.com/provencraft/callcium/blob/main/packages/sdk/src/constants.ts#L288)
+[Git Source](https://github.com/provencraft/callcium/blob/main/packages/sdk/src/constants.ts#L290)
 
 ### OpInfo
 
 Display metadata for an operator code.
 
-[Git Source](https://github.com/provencraft/callcium/blob/main/packages/sdk/src/constants.ts#L328)
+[Git Source](https://github.com/provencraft/callcium/blob/main/packages/sdk/src/constants.ts#L330)
 
 ### ScopeInfo
 
 Display metadata for a scope code.
 
-[Git Source](https://github.com/provencraft/callcium/blob/main/packages/sdk/src/constants.ts#L221)
+[Git Source](https://github.com/provencraft/callcium/blob/main/packages/sdk/src/constants.ts#L223)
 
 ### QuantifierInfo
 
 Display metadata for a loop quantifier code.
 
-[Git Source](https://github.com/provencraft/callcium/blob/main/packages/sdk/src/constants.ts#L260)
+[Git Source](https://github.com/provencraft/callcium/blob/main/packages/sdk/src/constants.ts#L262)
 
 ### ContextPropertyInfo
 
 Display metadata for a context property code.
 
-[Git Source](https://github.com/provencraft/callcium/blob/main/packages/sdk/src/constants.ts#L169)
+[Git Source](https://github.com/provencraft/callcium/blob/main/packages/sdk/src/constants.ts#L171)
 
 ### ComparisonCode
 
 A defined comparison code.
 
-[Git Source](https://github.com/provencraft/callcium/blob/main/packages/sdk/src/constants.ts#L314)
+[Git Source](https://github.com/provencraft/callcium/blob/main/packages/sdk/src/constants.ts#L316)
 
 ### ScopeCode
 
 A defined scope code.
 
-[Git Source](https://github.com/provencraft/callcium/blob/main/packages/sdk/src/constants.ts#L218)
+[Git Source](https://github.com/provencraft/callcium/blob/main/packages/sdk/src/constants.ts#L220)
 
 ### QuantifierCode
 
 A defined loop quantifier code.
 
-[Git Source](https://github.com/provencraft/callcium/blob/main/packages/sdk/src/constants.ts#L257)
+[Git Source](https://github.com/provencraft/callcium/blob/main/packages/sdk/src/constants.ts#L259)
 
 ### TypeCodeInfo
 
 Display metadata for a descriptor type code.
 
-[Git Source](https://github.com/provencraft/callcium/blob/main/packages/sdk/src/operators.ts#L232)
+[Git Source](https://github.com/provencraft/callcium/blob/main/packages/sdk/src/operators.ts#L231)
 
 ### TypeClassInfo
 
 Structural classification without label.
 
-[Git Source](https://github.com/provencraft/callcium/blob/main/packages/sdk/src/operators.ts#L229)
+[Git Source](https://github.com/provencraft/callcium/blob/main/packages/sdk/src/operators.ts#L228)
 
 ### TypeClass
 
 Structural category for a descriptor type code.
 
-[Git Source](https://github.com/provencraft/callcium/blob/main/packages/sdk/src/operators.ts#L226)
+[Git Source](https://github.com/provencraft/callcium/blob/main/packages/sdk/src/operators.ts#L225)

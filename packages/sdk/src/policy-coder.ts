@@ -253,13 +253,7 @@ function validateTest(
       operatorOffset = ruleOffset + PF.RULE_PATH_OFFSET + PF.PROPERTY_ID_SIZE;
       if (operatorOffset > ruleEnd) ruleSizeMismatch(ruleOffset);
       const contextPropertyId = readU16(data, ruleOffset + PF.RULE_PATH_OFFSET);
-      if (contextPropertyId > MAX_CONTEXT_PROPERTY_ID) {
-        throw new CallciumError(
-          "UNKNOWN_CONTEXT_PROPERTY",
-          `Unknown context property ID ${formatCode(contextPropertyId, PF.PROPERTY_ID_SIZE)}`,
-          ruleOffset,
-        );
-      }
+      if (contextPropertyId > MAX_CONTEXT_PROPERTY_ID) unknownContextProperty(contextPropertyId, ruleOffset);
       typeCode = contextPropertyType(contextPropertyId);
       break;
     }
@@ -408,13 +402,7 @@ function validateOperator(
       if (operatorEnd > ruleEnd) ruleSizeMismatch(ruleOffset);
       // A context operand must name a defined context property.
       const contextPropertyId = readU16(data, dataStart);
-      if (contextPropertyId > MAX_CONTEXT_PROPERTY_ID) {
-        throw new CallciumError(
-          "UNKNOWN_CONTEXT_PROPERTY",
-          `Unknown context property ID ${formatCode(contextPropertyId, PF.PROPERTY_ID_SIZE)}`,
-          ruleOffset,
-        );
-      }
+      if (contextPropertyId > MAX_CONTEXT_PROPERTY_ID) unknownContextProperty(contextPropertyId, ruleOffset);
       break;
     }
     case Source.CONSTANT: {
@@ -478,6 +466,14 @@ function pathTooDeep(depth: number, ruleOffset: number): never {
   throw new CallciumError("PATH_TOO_DEEP", `Path depth ${depth} exceeds maximum ${PF.MAX_PATH_DEPTH}`, ruleOffset);
 }
 
+function unknownContextProperty(contextPropertyId: number, ruleOffset: number): never {
+  throw new CallciumError(
+    "UNKNOWN_CONTEXT_PROPERTY",
+    `Unknown context property ID ${formatCode(contextPropertyId, PF.PROPERTY_ID_SIZE)}`,
+    ruleOffset,
+  );
+}
+
 /** Throw a DATA_LENGTH_MISMATCH error for `dataLength` against operands of `width` bytes. */
 function dataLengthMismatch(dataLength: number, width: number, ruleOffset: number): never {
   throw new CallciumError(
@@ -513,10 +509,7 @@ function encode(data: PolicyData): Hex {
   const desc = hexToBytes(data.descriptor);
   requireFieldFits(desc.length, PF.DESC_LENGTH_SIZE, "DESC_LENGTH_OVERFLOW", "Descriptor length");
 
-  const groups = sortDedupe(
-    data.groups.map((rules, groupIndex) => encodeGroup(desc, rules, groupIndex)),
-    (group) => group.key,
-  );
+  const groups = sortDedupe(data.groups.map((rules, groupIndex) => encodeGroup(desc, rules, groupIndex)));
   requireFieldFits(groups.length, PF.GROUP_COUNT_SIZE, "GROUP_COUNT_OVERFLOW", "Group count");
 
   // Selector slot is defined as zero for selectorless policies regardless of what the caller provides.
@@ -742,11 +735,8 @@ function hoistContext(rules: Rule[]): Rule[] {
  * rules, so fusing follows dropping repeats. A range can repeat a rule already present, so sorting follows fusing.
  */
 function finish(desc: Uint8Array, rules: Rule[], start?: number): Keyed[] {
-  const keyed = sortDedupe(
-    rules.map((rule) => keyedRule(desc, rule, start)),
-    ({ key }) => key,
-  );
-  return sortDedupe(fuseRanges(desc, keyed, start), ({ key }) => key);
+  const keyed = sortDedupe(rules.map((rule) => keyedRule(desc, rule, start)));
+  return sortDedupe(fuseRanges(desc, keyed, start));
 }
 
 /**
@@ -1227,9 +1217,9 @@ function metaField(data: Uint8Array, start: number, end: number): Field<ArrayMet
 const CONTEXT_PATH_DEPTH = 1;
 
 /** Sort items ascending by their key bytes and drop repeats. */
-function sortDedupe<T>(items: T[], key: (item: T) => Uint8Array): T[] {
-  const sorted = items.toSorted((first, second) => compareBytes(key(first), key(second)));
-  return sorted.filter((item, index) => index === 0 || compareBytes(key(item), key(sorted[index - 1]!)) !== 0);
+function sortDedupe<T extends { key: Uint8Array }>(items: T[]): T[] {
+  const sorted = items.toSorted((first, second) => compareBytes(first.key, second.key));
+  return sorted.filter((item, index) => index === 0 || compareBytes(item.key, sorted[index - 1]!.key) !== 0);
 }
 
 /** Compare two byte arrays lexicographically. A prefix sorts first. */

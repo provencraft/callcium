@@ -22,7 +22,7 @@ import { PolicyValidator } from "./policy-validator";
 import { SignatureParser } from "./signature";
 
 import type { Hex } from "./types";
-import type { BodyRule, Constraint, Issue, PolicyData, Rule } from "./types";
+import type { BodyRule, Constraint, Issue, LoopRule, PolicyData, Rule } from "./types";
 
 ///////////////////////////////////////////////////////////////////////////
 // Internal types
@@ -197,8 +197,7 @@ export class PolicyBuilder {
    * @throws {CallciumError} If the current group is empty.
    */
   or(): this {
-    const lastGroup = this.draft.groups[this.draft.groups.length - 1]!;
-    if (lastGroup.length === 0) {
+    if (this.currentGroup().length === 0) {
       throw new CallciumError("EMPTY_GROUP", "Cannot start a new group when the current group is empty");
     }
     this.draft.groups.push([]);
@@ -278,9 +277,10 @@ export class PolicyBuilder {
     const quantifier = steps[quantifierIndex] === Quantifier.ALL ? LoopQuantifier.ALL : LoopQuantifier.ANY;
     const arrayPath = encodePath(arraySteps);
     const existing = this.currentGroup().find(
-      (rule) => rule.scope === Scope.LOOP && rule.quantifier === quantifier && rule.path === arrayPath,
+      (rule): rule is LoopRule =>
+        rule.scope === Scope.LOOP && rule.quantifier === quantifier && rule.path === arrayPath,
     );
-    if (existing !== undefined && existing.scope === Scope.LOOP) {
+    if (existing !== undefined) {
       existing.body.push(...tests);
     } else {
       this.currentGroup().push({ scope: Scope.LOOP, quantifier, path: arrayPath, body: tests });

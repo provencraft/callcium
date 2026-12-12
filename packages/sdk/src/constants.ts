@@ -1,5 +1,7 @@
 import { CallciumError } from "./errors";
 
+import type { Context } from "./types";
+
 ///////////////////////////////////////////////////////////////////////////
 // Descriptor format
 ///////////////////////////////////////////////////////////////////////////
@@ -166,7 +168,7 @@ export const ContextProperty = buildCodeMap(CTX_PROPERTY_TABLE);
 export const MAX_CONTEXT_PROPERTY_ID = Math.max(...CTX_PROPERTY_TABLE.map((entry) => entry.code));
 
 /** Display metadata for a context property code. */
-export type ContextPropertyInfo = { label: string; contextKey: keyof import("./types").Context; typeCode: number };
+export type ContextPropertyInfo = { label: string; contextKey: keyof Context; typeCode: number };
 
 const ctxPropertyByCode: ReadonlyMap<number, ContextPropertyInfo> = new Map<number, ContextPropertyInfo>(
   CTX_PROPERTY_TABLE.map((entry) => [

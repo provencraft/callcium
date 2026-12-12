@@ -80,11 +80,12 @@ function pairsWithContext(comparison: number, typeCode: number, propertyType: nu
 export function isOpAllowed(opCode: number, typeCode: number): boolean {
   const comparison = comparisonOf(opCode);
   if (!isComparisonCode(comparison)) return false;
-  if (sourceOf(opCode) === Source.CONTEXT) {
+  const source = sourceOf(opCode);
+  if (source === Source.CONTEXT) {
     if (!acceptsContextSource(comparison)) return false;
     return isUnsigned(typeCode) || (comparison === Op.EQ && typeCode === TypeCode.ADDRESS);
   }
-  if (sourceOf(opCode) !== Source.CONSTANT) return false;
+  if (source !== Source.CONSTANT) return false;
   return operandTypeOf(comparison, typeCode) !== undefined && incompatibility(comparison, typeCode) === undefined;
 }
 
