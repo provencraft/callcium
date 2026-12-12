@@ -2,11 +2,8 @@
 pragma solidity ^0.8.28;
 
 /// @title Be24
-/// @notice Helpers for reading and writing big-endian uint24 values.
+/// @notice Helpers for reading big-endian uint24 values.
 library Be24 {
-    /// @notice Thrown when a read or write extends past the end of the buffer.
-    error OutOfBounds();
-
     /*/////////////////////////////////////////////////////////////////////////
                                      FUNCTIONS
     /////////////////////////////////////////////////////////////////////////*/
@@ -20,20 +17,6 @@ library Be24 {
         assembly ("memory-safe") {
             let ptr := add(add(data, 32), offset)
             value := shr(232, mload(ptr))
-        }
-    }
-
-    /// @notice Writes a big-endian uint24 to memory at the given offset.
-    /// @param data The byte buffer to write to.
-    /// @param offset The byte offset to start writing.
-    /// @param value The uint24 value to encode.
-    function write(bytes memory data, uint256 offset, uint24 value) internal pure {
-        require(offset + 3 <= data.length, OutOfBounds());
-        assembly ("memory-safe") {
-            let ptr := add(add(data, 32), offset)
-            mstore8(ptr, shr(16, value))
-            mstore8(add(ptr, 1), shr(8, value))
-            mstore8(add(ptr, 2), and(value, 0xff))
         }
     }
 }

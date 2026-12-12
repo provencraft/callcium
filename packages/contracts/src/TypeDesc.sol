@@ -1,7 +1,6 @@
 // SPDX-License-Identifier: MIT
 pragma solidity ^0.8.28;
 
-import { Be16 } from "./Be16.sol";
 import { Be24 } from "./Be24.sol";
 import { DescriptorFormat as DF } from "./DescriptorFormat.sol";
 import { TypeCode } from "./TypeCode.sol";
@@ -109,25 +108,12 @@ library TypeDesc {
     function array_(bytes memory elemDesc) internal pure returns (bytes memory desc) {
         require(elemDesc.length != 0, EmptyType());
 
-        uint256 elemLength = elemDesc.length;
-        uint256 nodeLength = DF.ARRAY_HEADER_SIZE + elemLength;
+        uint256 nodeLength = DF.ARRAY_HEADER_SIZE + elemDesc.length;
         require(nodeLength <= DF.MAX_NODE_LENGTH, NodeLengthTooLarge(nodeLength, DF.MAX_NODE_LENGTH));
-
-        desc = new bytes(nodeLength);
-
-        desc[0] = bytes1(TypeCode.DYNAMIC_ARRAY);
 
         // A dynamic array declares no static words, so meta carries nodeLength alone.
         // forge-lint: disable-next-line(unsafe-typecast) bounded by the `NodeLengthTooLarge` check above.
-        uint24 meta = uint24(nodeLength);
-        Be24.write(desc, DF.TYPECODE_SIZE, meta);
-
-        uint256 cursor = DF.ARRAY_HEADER_SIZE;
-        for (uint256 i = 0; i < elemLength; ++i) {
-            unchecked {
-                desc[cursor++] = elemDesc[i];
-            }
-        }
+        desc = abi.encodePacked(TypeCode.DYNAMIC_ARRAY, uint24(nodeLength), elemDesc);
     }
 
     /// @notice Builds a static array type descriptor for the given element type.
@@ -143,39 +129,16 @@ library TypeDesc {
         );
         require(elemDesc.length != 0, EmptyType());
 
-        uint256 elemLength = elemDesc.length;
-        uint256 nodeLength = DF.ARRAY_HEADER_SIZE + elemLength + DF.ARRAY_LENGTH_SIZE;
+        uint256 nodeLength = DF.ARRAY_HEADER_SIZE + elemDesc.length + DF.ARRAY_LENGTH_SIZE;
         require(nodeLength <= DF.MAX_NODE_LENGTH, NodeLengthTooLarge(nodeLength, DF.MAX_NODE_LENGTH));
 
-        uint16 elemStaticWords = _extractStaticWords(elemDesc);
-
-        uint16 staticWords;
-        if (elemStaticWords == 0) {
-            staticWords = 0;
-        } else {
-            uint256 product = uint256(length) * uint256(elemStaticWords);
-            require(product <= DF.MAX_STATIC_WORDS, StaticWordsTooLarge(product, DF.MAX_STATIC_WORDS));
-            // forge-lint: disable-next-line(unsafe-typecast) bounded by the `StaticWordsTooLarge` check above.
-            staticWords = uint16(product);
-        }
-
-        desc = new bytes(nodeLength);
-
-        desc[0] = bytes1(TypeCode.STATIC_ARRAY);
+        uint256 staticWords = uint256(length) * _extractStaticWords(elemDesc);
+        require(staticWords <= DF.MAX_STATIC_WORDS, StaticWordsTooLarge(staticWords, DF.MAX_STATIC_WORDS));
 
         // Meta packs staticWords and nodeLength, each bounded by its DescriptorFormat maximum.
-        // forge-lint: disable-next-line(unsafe-typecast) bounded by the `NodeLengthTooLarge` check above.
-        uint24 meta = (uint24(staticWords) << 12) | uint24(nodeLength);
-        Be24.write(desc, DF.TYPECODE_SIZE, meta);
-
-        uint256 cursor = DF.ARRAY_HEADER_SIZE;
-        for (uint256 i = 0; i < elemLength; ++i) {
-            unchecked {
-                desc[cursor++] = elemDesc[i];
-            }
-        }
-
-        Be16.write(desc, cursor, length);
+        // forge-lint: disable-next-line(unsafe-typecast) bounded by `MAX_NODE_LENGTH` and `MAX_STATIC_WORDS`.
+        uint24 meta = uint24((staticWords << DF.META_STATIC_WORDS_SHIFT) | nodeLength);
+        desc = abi.encodePacked(TypeCode.STATIC_ARRAY, meta, elemDesc, length);
     }
 
     /// @notice Builds a tuple type descriptor.
@@ -217,29 +180,24 @@ library TypeDesc {
             staticWords = uint16(sumStaticWords);
         }
 
-        desc = new bytes(nodeLength);
-
-        desc[0] = bytes1(TypeCode.TUPLE);
-
-        // Meta packs staticWords and nodeLength, each bounded by its DescriptorFormat maximum.
-        // forge-lint: disable-next-line(unsafe-typecast) bounded by the `NodeLengthTooLarge` check above.
-        uint24 meta = (uint24(staticWords) << 12) | uint24(nodeLength);
-        Be24.write(desc, DF.TYPECODE_SIZE, meta);
-
-        // forge-lint: disable-next-line(unsafe-typecast) bounded by the `InvalidTupleFieldCount` check above.
-        Be16.write(desc, DF.TUPLE_FIELDCOUNT_OFFSET, uint16(fieldCount));
-
         // Copy field descriptors.
-        uint256 cursor = DF.TUPLE_HEADER_SIZE;
+        bytes memory fieldDescs = new bytes(totalFieldsLength);
+        uint256 cursor = 0;
         for (uint256 i = 0; i < fieldCount; ++i) {
             bytes memory f = fields[i];
             uint256 fieldLength = f.length;
             for (uint256 j = 0; j < fieldLength; ++j) {
                 unchecked {
-                    desc[cursor++] = f[j];
+                    fieldDescs[cursor++] = f[j];
                 }
             }
         }
+
+        // Meta packs staticWords and nodeLength, each bounded by its DescriptorFormat maximum.
+        // forge-lint: disable-next-line(unsafe-typecast) bounded by `MAX_NODE_LENGTH` and `MAX_STATIC_WORDS`.
+        uint24 meta = uint24((uint256(staticWords) << DF.META_STATIC_WORDS_SHIFT) | nodeLength);
+        // forge-lint: disable-next-line(unsafe-typecast) bounded by the `InvalidTupleFieldCount` check above.
+        desc = abi.encodePacked(TypeCode.TUPLE, meta, uint16(fieldCount), fieldDescs);
     }
 
     function tuple_(bytes memory f1, bytes memory f2) internal pure returns (bytes memory desc) {

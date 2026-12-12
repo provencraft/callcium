@@ -35,8 +35,7 @@ library Path {
     /// @param p0 The first path step.
     /// @return out The encoded path bytes.
     function encode(uint16 p0) internal pure returns (bytes memory out) {
-        out = new bytes(2);
-        Be16.write(out, 0, p0);
+        out = abi.encodePacked(p0);
     }
 
     /// @notice Encodes a two-step path.
@@ -44,9 +43,7 @@ library Path {
     /// @param p1 The second path step.
     /// @return out The encoded path bytes.
     function encode(uint16 p0, uint16 p1) internal pure returns (bytes memory out) {
-        out = new bytes(4);
-        Be16.write(out, 0, p0);
-        Be16.write(out, 2, p1);
+        out = abi.encodePacked(p0, p1);
     }
 
     /// @notice Encodes a three-step path.
@@ -55,10 +52,7 @@ library Path {
     /// @param p2 The third path step.
     /// @return out The encoded path bytes.
     function encode(uint16 p0, uint16 p1, uint16 p2) internal pure returns (bytes memory out) {
-        out = new bytes(6);
-        Be16.write(out, 0, p0);
-        Be16.write(out, 2, p1);
-        Be16.write(out, 4, p2);
+        out = abi.encodePacked(p0, p1, p2);
     }
 
     /// @notice Encodes a four-step path.
@@ -68,11 +62,7 @@ library Path {
     /// @param p3 The fourth path step.
     /// @return out The encoded path bytes.
     function encode(uint16 p0, uint16 p1, uint16 p2, uint16 p3) internal pure returns (bytes memory out) {
-        out = new bytes(8);
-        Be16.write(out, 0, p0);
-        Be16.write(out, 2, p1);
-        Be16.write(out, 4, p2);
-        Be16.write(out, 6, p3);
+        out = abi.encodePacked(p0, p1, p2, p3);
     }
 
     /// @notice Encodes a path from a uint16 array.
@@ -83,7 +73,9 @@ library Path {
         require(pathLength != 0, EmptyPath());
         out = new bytes(pathLength * 2);
         for (uint256 i = 0; i < pathLength; ++i) {
-            Be16.write(out, i * 2, path[i]);
+            bytes2 step = bytes2(path[i]);
+            out[i * 2] = step[0];
+            out[i * 2 + 1] = step[1];
         }
     }
 

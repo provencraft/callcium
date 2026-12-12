@@ -588,7 +588,7 @@ library Operator {
         pure
         returns (Constraint memory)
     {
-        return _append(constraint, abi.encodePacked(op, data));
+        return _pushOp(constraint, op, data);
     }
 
     /*/////////////////////////////////////////////////////////////////////////
@@ -704,18 +704,11 @@ library Operator {
 
     /// @dev Packs a uint256 array into sorted, deduplicated 32-byte words. Each 32-byte-wide value type reinterprets
     /// its array to this core, since all four sort by unsigned byte order.
-    function _packSet(uint256[] memory values) private pure returns (bytes memory out) {
+    function _packSet(uint256[] memory values) private pure returns (bytes memory) {
         require(values.length != 0, EmptySet());
         LibSort.sort(values);
         LibSort.uniquifySorted(values);
-        uint256 length = values.length;
-        out = new bytes(length * 32);
-        for (uint256 i = 0; i < length; ++i) {
-            bytes32 word = bytes32(values[i]);
-            assembly ("memory-safe") {
-                mstore(add(add(out, 32), mul(i, 32)), word)
-            }
-        }
+        return abi.encodePacked(values);
     }
 
     /// @dev Packs an address array into sorted, deduplicated 32-byte words.

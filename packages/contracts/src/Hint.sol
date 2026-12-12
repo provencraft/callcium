@@ -115,10 +115,7 @@ library Hint {
         } else if (code == TypeCode.DYNAMIC_ARRAY) {
             _enter(walk, !walk.entered);
         } else {
-            compiled.fault = FAULT_NOT_ARRAY;
-            compiled.stepIndex = Path.depth(arrayPath);
-            compiled.bound = code;
-            return compiled;
+            return _fault(FAULT_NOT_ARRAY, Path.depth(arrayPath), code);
         }
 
         // forge-lint: disable-next-line(unsafe-typecast) bounded by the `DescriptorFormat` limits.
@@ -163,11 +160,7 @@ library Hint {
     {
         uint16 argIndex = Path.atUnchecked(path, 0);
         uint8 paramCount = Descriptor.paramCount(desc);
-        if (argIndex >= paramCount) {
-            compiled.fault = FAULT_PARAM_INDEX;
-            compiled.bound = paramCount;
-            return compiled;
-        }
+        if (argIndex >= paramCount) return _fault(FAULT_PARAM_INDEX, 0, paramCount);
         (walk.delta, walk.node) = _headSpan(desc, DF.HEADER_SIZE, argIndex);
         return _walkSteps(desc, path, 1, walk);
     }

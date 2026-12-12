@@ -64,7 +64,7 @@ function encode(uint16 p0) internal pure returns (bytes memory out);
 
 Encodes a two-step path.
 
-[Git Source](https://github.com/provencraft/callcium/blob/main/packages/contracts/src/Path.sol#L46)
+[Git Source](https://github.com/provencraft/callcium/blob/main/packages/contracts/src/Path.sol#L45)
 
 ```solidity
 function encode(uint16 p0, uint16 p1) internal pure returns (bytes memory out);
@@ -87,7 +87,7 @@ function encode(uint16 p0, uint16 p1) internal pure returns (bytes memory out);
 
 Encodes a three-step path.
 
-[Git Source](https://github.com/provencraft/callcium/blob/main/packages/contracts/src/Path.sol#L57)
+[Git Source](https://github.com/provencraft/callcium/blob/main/packages/contracts/src/Path.sol#L54)
 
 ```solidity
 function encode(uint16 p0, uint16 p1, uint16 p2) internal pure returns (bytes memory out);
@@ -111,7 +111,7 @@ function encode(uint16 p0, uint16 p1, uint16 p2) internal pure returns (bytes me
 
 Encodes a four-step path.
 
-[Git Source](https://github.com/provencraft/callcium/blob/main/packages/contracts/src/Path.sol#L70)
+[Git Source](https://github.com/provencraft/callcium/blob/main/packages/contracts/src/Path.sol#L64)
 
 ```solidity
 function encode(uint16 p0, uint16 p1, uint16 p2, uint16 p3) internal pure returns (bytes memory out);
@@ -136,7 +136,7 @@ function encode(uint16 p0, uint16 p1, uint16 p2, uint16 p3) internal pure return
 
 Encodes a path from a uint16 array.
 
-[Git Source](https://github.com/provencraft/callcium/blob/main/packages/contracts/src/Path.sol#L81)
+[Git Source](https://github.com/provencraft/callcium/blob/main/packages/contracts/src/Path.sol#L71)
 
 ```solidity
 function encode(uint16[] memory path) internal pure returns (bytes memory out);
@@ -158,7 +158,7 @@ function encode(uint16[] memory path) internal pure returns (bytes memory out);
 
 Returns the depth (number of steps) in a path.
 
-[Git Source](https://github.com/provencraft/callcium/blob/main/packages/contracts/src/Path.sol#L93)
+[Git Source](https://github.com/provencraft/callcium/blob/main/packages/contracts/src/Path.sol#L85)
 
 ```solidity
 function depth(bytes memory self) internal pure returns (uint256);
@@ -180,7 +180,7 @@ function depth(bytes memory self) internal pure returns (uint256);
 
 Validates strict be16 payload: non-empty and even length. Returns depth.
 
-[Git Source](https://github.com/provencraft/callcium/blob/main/packages/contracts/src/Path.sol#L100)
+[Git Source](https://github.com/provencraft/callcium/blob/main/packages/contracts/src/Path.sol#L92)
 
 ```solidity
 function validate(bytes memory self) internal pure returns (uint256);
@@ -202,7 +202,7 @@ function validate(bytes memory self) internal pure returns (uint256);
 
 Returns the step at a given step index without bounds checks. Caller must ensure `stepIndex < depth`.
 
-[Git Source](https://github.com/provencraft/callcium/blob/main/packages/contracts/src/Path.sol#L111)
+[Git Source](https://github.com/provencraft/callcium/blob/main/packages/contracts/src/Path.sol#L103)
 
 ```solidity
 function atUnchecked(bytes memory self, uint256 stepIndex) internal pure returns (uint16);

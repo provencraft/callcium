@@ -281,7 +281,8 @@ library Policy {
         pure
     {
         uint256 operatorOffset;
-        uint8 typeCode;
+        uint256 targetWidth;
+        bool hasLength;
         if (ruleScope == PF.SCOPE_CONTEXT) {
             // Context-scope rules must have exactly one path step naming a defined property.
             require(ruleOffset + PF.RULE_PATH_OFFSET <= ruleEnd, RuleSizeMismatch(ruleOffset));
@@ -290,7 +291,9 @@ library Policy {
             require(operatorOffset <= ruleEnd, RuleSizeMismatch(ruleOffset));
             uint16 contextPropertyId = Be16.readUnchecked(self, ruleOffset + PF.RULE_PATH_OFFSET);
             require(contextPropertyId <= PF.CTX_MAX, UnknownContextProperty(ruleOffset));
-            typeCode = TypeRule.contextPropertyType(contextPropertyId);
+            uint8 propertyType = TypeRule.contextPropertyType(contextPropertyId);
+            targetWidth = TypeRule.operandWidth(propertyType);
+            hasLength = TypeRule.hasCalldataLength(propertyType);
         } else {
             (uint256 hintOffset, uint256 depth) =
                 _validatePath(self, ruleOffset, ruleOffset + PF.RULE_DEPTH_OFFSET, ruleEnd);
@@ -302,7 +305,7 @@ library Policy {
             operatorOffset = targetOffset + PF.HINT_TARGET_SIZE;
             require(operatorOffset <= ruleEnd, RuleSizeMismatch(ruleOffset));
             uint16 targetMeta = Be16.readUnchecked(self, targetOffset + PF.HINT_TARGET_META_OFFSET);
-            typeCode = uint8(self[targetOffset + PF.HINT_TARGET_TYPECODE_OFFSET]);
+            uint8 typeCode = uint8(self[targetOffset + PF.HINT_TARGET_TYPECODE_OFFSET]);
             // A target meta word describes a dynamic array and is absent for every other type.
             // forgefmt: disable-next-item
             require(
@@ -314,14 +317,12 @@ library Policy {
 
             // An operator reads either a scalar word or a declared length, so a target carrying neither — a tuple, a
             // static array, or an undefined code — addresses nothing.
-            // forgefmt: disable-next-item
-            require(
-                TypeRule.operandWidth(typeCode) != 0 || TypeRule.hasCalldataLength(typeCode),
-                MalformedHint(ruleOffset)
-            );
+            targetWidth = TypeRule.operandWidth(typeCode);
+            hasLength = TypeRule.hasCalldataLength(typeCode);
+            require(targetWidth != 0 || hasLength, MalformedHint(ruleOffset));
         }
 
-        uint256 operatorEnd = _validateOperator(self, ruleOffset, operatorOffset, ruleEnd, typeCode);
+        uint256 operatorEnd = _validateOperator(self, ruleOffset, operatorOffset, ruleEnd, targetWidth, hasLength);
         require(operatorEnd == ruleEnd, RuleSizeMismatch(ruleOffset));
     }
 
@@ -388,13 +389,14 @@ library Policy {
         }
     }
 
-    /// @dev Validates the operator at `offset` against a target of `typeCode` and returns the offset past it.
+    /// @dev Validates the operator at `offset` against `targetWidth` and `hasLength`, and returns the offset past it.
     function _validateOperator(
         bytes memory self,
         uint256 ruleOffset,
         uint256 offset,
         uint256 ruleEnd,
-        uint8 typeCode
+        uint256 targetWidth,
+        bool hasLength
     )
         private
         pure
@@ -413,7 +415,7 @@ library Policy {
         // A length operator reads the declared length a dynamic target resolves to, and a value operator reads a scalar
         // word, so the target type fixes which family the rule may carry.
         bool isLength = OpRule.isLengthOp(opBase);
-        require(TypeRule.hasCalldataLength(typeCode) == isLength, OperatorTargetMismatch(ruleOffset));
+        require(hasLength == isLength, OperatorTargetMismatch(ruleOffset));
 
         uint16 dataLength = Be16.readUnchecked(self, offset + PF.RULE_OPCODE_SIZE);
         uint256 dataOffset = offset + PF.RULE_OPCODE_SIZE + PF.RULE_DATALENGTH_SIZE;
@@ -426,7 +428,7 @@ library Policy {
             // A context operand must name a defined context property.
             require(Be16.readUnchecked(self, dataOffset) <= PF.CTX_MAX, UnknownContextProperty(ruleOffset));
         } else {
-            uint256 width = TypeRule.operandWidth(isLength ? TypeRule.LENGTH_TYPE : typeCode);
+            uint256 width = isLength ? TypeRule.LENGTH_WIDTH : targetWidth;
             require(OpRule.isValidPayloadSize(opBase, dataLength, width), DataLengthMismatch(ruleOffset));
             require(operatorEnd <= ruleEnd, RuleSizeMismatch(ruleOffset));
             // IN operands must be strictly ascending (unsigned); strictness also rejects duplicates.

@@ -223,19 +223,16 @@ library PolicyEnforcer {
             uint256 elemStride = (frame & PF.HINT_META_STRIDE_MASK) * 32;
             bool elemIsDynamic = frame & PF.HINT_META_ELEM_DYNAMIC != 0;
 
-            // A body rule is a context test or a calldata test, so a lone rule outside the context scope reads calldata.
+            // A body rule is a test of context or calldata, so a lone rule outside the context scope reads calldata.
+            uint256 ruleCount = Be16.readUnchecked(policy, bodyOffset);
             uint256 firstRuleOffset = bodyOffset + PF.GROUP_RULECOUNT_SIZE;
-            if (
-                Be16.readUnchecked(policy, bodyOffset) == 1
-                    && _byteAt(policy, firstRuleOffset + PF.RULE_SCOPE_OFFSET) != PF.SCOPE_CONTEXT
-            ) {
+            if (ruleCount == 1 && _byteAt(policy, firstRuleOffset + PF.RULE_SCOPE_OFFSET) != PF.SCOPE_CONTEXT) {
                 // forgefmt: disable-next-item
                 return _evalQuantified(
                     policy, callData, firstRuleOffset, elems, count, elemStride, elemIsDynamic, isUniversal
                 );
             }
 
-            uint256 ruleCount = Be16.readUnchecked(policy, bodyOffset);
             for (uint256 index = 0; index < count; ++index) {
                 uint256 slot = elems + index * elemStride;
                 uint256 elem = elemIsDynamic ? _follow(callData, elems, slot) : slot;

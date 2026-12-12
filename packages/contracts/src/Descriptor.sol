@@ -190,7 +190,7 @@ library Descriptor {
         require(offset + nodeLength <= self.length, NodeOverflow(offset));
 
         isDynamic = (staticWords == 0);
-        staticSize = isDynamic ? 0 : uint32(staticWords) << 5;
+        staticSize = uint32(staticWords) << 5;
         next = offset + nodeLength;
     }
 
