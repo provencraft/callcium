@@ -48,18 +48,18 @@
     "differential": "bun tools/differential.ts"
   },
   "dependencies": {
-    "@noble/hashes": "2.4.0"
+    "@noble/hashes": "2.5.0"
   },
   "devDependencies": {
-    "@types/bun": "1.4.3",
-    "@vitest/coverage-v8": "5.0.5",
+    "@types/bun": "1.4.5",
+    "@vitest/coverage-v8": "5.1.2",
     "oxfmt": "0.74.0",
     "oxlint": "1.89.0",
     "oxlint-tsgolint": "7.0.2004",
-    "tsdown": "0.23.1",
+    "tsdown": "0.23.10",
     "typedoc": "0.28.20",
     "typescript": "7.0.2",
-    "vitest": "5.0.5"
+    "vitest": "5.1.2"
   },
   "engines": {
     "node": ">=22.11.0"

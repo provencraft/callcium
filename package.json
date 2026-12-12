@@ -15,7 +15,7 @@
     "release:contracts:minor": "bun tools/release-package.ts contracts minor"
   },
   "devDependencies": {
-    "lefthook": "2.1.5"
+    "lefthook": "2.3.2"
   },
   "overrides": {
     "lightningcss": "1.33.0"
