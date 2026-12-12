@@ -1,6 +1,6 @@
 import { concatBytes } from "@noble/hashes/utils.js";
 
-import { bigintToHex, bytesToHex, hexToBytes, readU16, readU32, toHex, writeBE16, writeBE32 } from "./bytes";
+import { be16, be32, bigintToHex, bytesToHex, hexToBytes, readU16, readU32, toHex, writeBE16 } from "./bytes";
 import {
   comparisonOf,
   fieldMax,
@@ -1298,20 +1298,6 @@ function swapOf(comparison: number): number | undefined {
 function requireFieldFits(value: number, byteWidth: number, code: CallciumErrorCode, subject: string): void {
   const max = fieldMax(byteWidth);
   if (value > max) throw new CallciumError(code, `${subject} ${value} exceeds maximum ${max}`);
-}
-
-/** Return `value` as a 2-byte big-endian field. */
-function be16(value: number): Uint8Array {
-  const field = new Uint8Array(2);
-  writeBE16(field, 0, value);
-  return field;
-}
-
-/** Return `value` as a 4-byte big-endian field. */
-function be32(value: number): Uint8Array {
-  const field = new Uint8Array(4);
-  writeBE32(field, 0, value);
-  return field;
 }
 
 /** Encode policies in canonical form, and decode and inspect policy blobs. */

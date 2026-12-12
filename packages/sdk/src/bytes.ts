@@ -51,19 +51,27 @@ export function writeBE16(buffer: Uint8Array, offset: number, value: number): vo
   buffer[offset + 1] = value & 0xff;
 }
 
-/** Write a 24-bit big-endian value into a Uint8Array at offset. */
-export function writeBE24(buffer: Uint8Array, offset: number, value: number): void {
-  buffer[offset] = (value >>> 16) & 0xff;
-  buffer[offset + 1] = (value >>> 8) & 0xff;
-  buffer[offset + 2] = value & 0xff;
-}
-
 /** Write a 32-bit big-endian value into a Uint8Array at offset. */
 export function writeBE32(buffer: Uint8Array, offset: number, value: number): void {
   buffer[offset] = (value >>> 24) & 0xff;
   buffer[offset + 1] = (value >>> 16) & 0xff;
   buffer[offset + 2] = (value >>> 8) & 0xff;
   buffer[offset + 3] = value & 0xff;
+}
+
+/** Return `value` as a 2-byte big-endian field. */
+export function be16(value: number): Uint8Array {
+  return Uint8Array.of(value >>> 8, value);
+}
+
+/** Return `value` as a 3-byte big-endian field. */
+export function be24(value: number): Uint8Array {
+  return Uint8Array.of(value >>> 16, value >>> 8, value);
+}
+
+/** Return `value` as a 4-byte big-endian field. */
+export function be32(value: number): Uint8Array {
+  return Uint8Array.of(value >>> 24, value >>> 16, value >>> 8, value);
 }
 
 /** Format a bigint as a zero-padded 32-byte hex string. */

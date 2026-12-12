@@ -1,4 +1,6 @@
-import { readU24, writeBE16, writeBE24 } from "./bytes";
+import { concatBytes } from "@noble/hashes/utils.js";
+
+import { be16, be24, readU24 } from "./bytes";
 import { DescriptorFormat as DF, TypeCode } from "./constants";
 import { CallciumError } from "./errors";
 
@@ -110,12 +112,8 @@ export function array(elemDesc: Uint8Array, length?: number): Uint8Array {
         `Dynamic array node length ${nodeLength} exceeds maximum ${DF.MAX_NODE_LENGTH}`,
       );
     }
-    const meta24 = (0 << DF.META_STATIC_WORDS_SHIFT) | nodeLength;
-    const buf = new Uint8Array(1 + DF.COMPOSITE_META_SIZE + elemDesc.length);
-    buf[0] = TypeCode.DYNAMIC_ARRAY;
-    writeBE24(buf, 1, meta24);
-    buf.set(elemDesc, 4);
-    return buf;
+    // A dynamic array declares no static words, so meta carries nodeLength alone.
+    return concatBytes(Uint8Array.of(TypeCode.DYNAMIC_ARRAY), be24(nodeLength), elemDesc);
   }
 
   // Static array T[length].
@@ -132,21 +130,15 @@ export function array(elemDesc: Uint8Array, length?: number): Uint8Array {
       `Static array node length ${nodeLength} exceeds maximum ${DF.MAX_NODE_LENGTH}`,
     );
   }
-  const elemStaticWords = extractStaticWords(elemDesc);
-  const staticWords = elemStaticWords === 0 ? 0 : length * elemStaticWords;
+  const staticWords = length * extractStaticWords(elemDesc);
   if (staticWords > DF.MAX_STATIC_WORDS) {
     throw new CallciumError(
       "STATIC_WORDS_TOO_LARGE",
       `Static array static words ${staticWords} exceeds maximum ${DF.MAX_STATIC_WORDS}`,
     );
   }
-  const meta24 = (staticWords << DF.META_STATIC_WORDS_SHIFT) | nodeLength;
-  const buf = new Uint8Array(1 + DF.COMPOSITE_META_SIZE + elemDesc.length + DF.ARRAY_LENGTH_SIZE);
-  buf[0] = TypeCode.STATIC_ARRAY;
-  writeBE24(buf, 1, meta24);
-  buf.set(elemDesc, 4);
-  writeBE16(buf, 4 + elemDesc.length, length);
-  return buf;
+  const meta = (staticWords << DF.META_STATIC_WORDS_SHIFT) | nodeLength;
+  return concatBytes(Uint8Array.of(TypeCode.STATIC_ARRAY), be24(meta), elemDesc, be16(length));
 }
 
 /**
@@ -190,16 +182,6 @@ export function tuple(fieldDescs: Uint8Array[]): Uint8Array {
       `Tuple static words ${staticWords} exceeds maximum ${DF.MAX_STATIC_WORDS}`,
     );
   }
-  const meta24 = (staticWords << DF.META_STATIC_WORDS_SHIFT) | nodeLength;
-
-  const buf = new Uint8Array(1 + DF.COMPOSITE_META_SIZE + DF.TUPLE_FIELDCOUNT_SIZE + totalFieldBytes);
-  buf[0] = TypeCode.TUPLE;
-  writeBE24(buf, 1, meta24);
-  writeBE16(buf, 4, fieldDescs.length);
-  let offset = 6;
-  for (const field of fieldDescs) {
-    buf.set(field, offset);
-    offset += field.length;
-  }
-  return buf;
+  const meta = (staticWords << DF.META_STATIC_WORDS_SHIFT) | nodeLength;
+  return concatBytes(Uint8Array.of(TypeCode.TUPLE), be24(meta), be16(fieldDescs.length), ...fieldDescs);
 }
