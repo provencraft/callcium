@@ -40,7 +40,7 @@ This document does not define:
 - "Builder" refers to any component that constructs policy blobs from higher-level definitions.
 - "Enforcer" refers to any component that evaluates a policy against calldata and execution context.
 
-An implementation is conformant if and only if it meets all MUST/REQUIRED obligations in Sections 4–11.
+An operation is a distinct behavior that an implementation exposes. A conformance claim MUST identify one or more (role, operation) pairs. An implementation conforms for a claimed pair if and only if its operation meets every requirement in Sections 4 to 11 applicable to that role.
 
 **Normative model.** The executable Lean model in [`spec/lean/Callcium/`](https://github.com/provencraft/callcium/tree/main/spec/lean/Callcium/), outside `Sketch/` and `Theorems/`, is the normative definition of this format. This document states the model in prose. Each section names the Lean definitions that the section follows. If this document and the model do not agree, the model has priority. PV-5, PV-7 and PV-9 (Section 9.2) have no Lean definition. This document defines these invariants.
 
@@ -820,7 +820,7 @@ Lean: `CompiledRule.run`, `FrameHint.resolveArray`, `FrameHint.resolveElement`, 
 
 Normative definition: [`Wire/Validate.lean`](https://github.com/provencraft/callcium/blob/main/spec/lean/Callcium/Wire/Validate.lean) (`Policy.validate`).
 
-A policy is well-formed if it satisfies all of the following invariants. A storage validator MUST reject a policy that is not well-formed.
+A policy is well-formed if and only if it satisfies all of the following invariants. A storage validator MUST reject a policy that is not well-formed.
 
 - **PWF-1**: `major` is `MAJOR`.
 - **PWF-2**: `minor` is the lowest minor that covers the features the blob uses: `MINOR` for every blob of this document.
@@ -847,9 +847,9 @@ A policy is well-formed if it satisfies all of the following invariants. A stora
 
 ### 9.2 Validity
 
-Normative definitions: [`Wire/Encode.lean`](https://github.com/provencraft/callcium/blob/main/spec/lean/Callcium/Wire/Encode.lean) (`Policy.WellFormed`), [`Formula.lean`](https://github.com/provencraft/callcium/blob/main/spec/lean/Callcium/Formula.lean) (`Formula.WellFormed`).
+Normative definitions: [`Wire/Encode.lean`](https://github.com/provencraft/callcium/blob/main/spec/lean/Callcium/Wire/Encode.lean) (`Policy.WellFormed`), [`Formula.lean`](https://github.com/provencraft/callcium/blob/main/spec/lean/Callcium/Formula.lean) (`Formula.WellFormed`). PV-5, PV-7 and PV-9 have no Lean definition (Section 3).
 
-A policy is valid if it is well-formed, satisfies PV-1 to PV-7, and its normal form (Section 7.1) satisfies PV-8 and PV-9. A build-time validator MUST reject an invalid policy. Builders MUST NOT emit an invalid policy. Enforcers are not required to verify validity (Section 8.6).
+A policy is valid if and only if it is well-formed (Section 9.1), satisfies PV-1 through PV-7, and its normal form (Section 7.1) satisfies PV-8 and PV-9. A build-time validator MUST reject an invalid policy. Builders MUST NOT emit an invalid policy. Enforcers are not required to verify validity (Section 8.6).
 
 - **PV-1**: `desc` is a valid descriptor (Descriptor Spec DV-1, DV-2).
 - **PV-2**: Every calldata test's path compiles from its starting point (Section 5.7): no step into an elementary type, past a tuple's last field, or past a static array's length.
@@ -859,18 +859,19 @@ A policy is valid if it is well-formed, satisfies PV-1 to PV-7, and its normal f
 - **PV-6**: Every `bool` constant is 0 or 1.
 - **PV-7**: No loop walks a static array declared longer than `MAX_QUANTIFIED_ARRAY_LENGTH`.
 - **PV-8**: Every loop body contains a calldata test.
-- **PV-9**: In every group and every loop body, the rules on each subject (a path or a context property) meet these conditions:
-  - The rules are satisfiable together.
-  - No rule is implied by the others or holds for every value.
-  - At most one rule bounds each side.
-
-PV-9 reads the rules on one subject as conditions on the subject's value and the call's context. A context property is absent or has one value of its type. A rule fails on an absent property (Section 4.3). Rules are satisfiable together when some value and some context make all of the rules hold. A rule is implied by the others when every value and context that make the others hold make that rule hold too. A rule holds for every value when every value and every context make the rule hold.
+- **PV-9**: Apply this invariant separately to each group and each loop body. For each subject `s` directly tested in a scope `B`, let `R` contain exactly the calldata tests and context tests in `B` whose subject is `s`.
+  - For each context property `p`, `c[p]` is absent or a value of the type of `p` (Sections 4.2 and 6.5). For a path subject `s`, `v` is a value of the target type. For a context-property subject `s`, `v = c[s]`.
+  - Let `H(r, v, c)` be the result of evaluating test `r` under Section 4.3 with subject value `v` and context `c`.
+  - Let `C` contain exactly the tests in `R` whose operand is `Constant(...)` and whose `negated` flag is false.
+  - **PV-9a (Satisfiability)**: There exists an assignment `(v, c)` such that `H(r, v, c)` holds for every `r ∈ R`.
+  - **PV-9b (Irredundancy)**: For every `r ∈ R`, there exists an assignment `(v, c)` such that `H(r, v, c)` does not hold and `H(q, v, c)` holds for every `q ∈ R \ {r}`.
+  - **PV-9c (Constant-bound uniqueness)**: At most one test in `C` has comparison `GT`, `GTE`, `LENGTH_GT`, `LENGTH_GTE`, `BETWEEN` or `LENGTH_BETWEEN`. At most one test in `C` has comparison `LT`, `LTE`, `LENGTH_LT`, `LENGTH_LTE`, `BETWEEN` or `LENGTH_BETWEEN`.
 
 ### 9.3 Canonical Form
 
 Normative definition: [`Formula.lean`](https://github.com/provencraft/callcium/blob/main/spec/lean/Callcium/Formula.lean) (`Formula.normal`).
 
-A policy is in canonical form if it satisfies the following invariants (Section 7).
+A policy formula is in canonical form if and only if it satisfies PC-1 to PC-8 (Sections 7.1 to 7.3). Canonicality of a blob is defined in Section 7.4.
 
 - **PC-1**: NOT appears only on `EQ`, `BETWEEN`, `IN`, `BITMASK_ALL`, `LENGTH_EQ` and `LENGTH_BETWEEN`.
 - **PC-2**: No `IN` has one member.

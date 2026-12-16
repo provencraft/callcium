@@ -192,8 +192,10 @@ def readGroup : Reader (List CompiledRule) := do
 
 /-! ## Policies -/
 
-/-- The policy a blob carries. The header's `major` is `MAJOR` and its `minor` is `MINOR`. A selectorless blob's
-selector slot is zero. The descriptor is well-formed (PWF-7), and one or more groups fill the rest. -/
+/-- The policy a blob carries. The header's `major` is `MAJOR` and its `minor` is `MINOR` (PWF-1, PWF-2). A
+selectorless blob's selector slot is zero (PWF-3). The descriptor is well-formed (PWF-4), and `groupCount` is
+nonzero (PWF-5). Every group and loop body has a nonzero `ruleCount` (PWF-6). This reader checks descriptor bounds
+and exact group, rule and loop-body framing (PWF-7). -/
 def Policy.read : Reader CompiledPolicy := do
   let header := (← byte).toNat
   require (header >>> MAJOR_SHIFT = MAJOR && (header >>> MINOR_SHIFT) &&& MINOR_MASK = MINOR)
@@ -207,7 +209,8 @@ def Policy.read : Reader CompiledPolicy := do
   let groups ← many readGroup groupCount
   pure ⟨if selectorless then none else some (UInt32.ofNat selector), desc, groups⟩
 
-/-- The policy the blob carries, read to its last byte, or none unless the blob passes storage validation. -/
+/-- The policy the blob carries if the entire blob is consumed (PWF-7), or none unless it passes storage
+validation. -/
 def Policy.parse (blob : Bytes) : Option CompiledPolicy :=
   match Policy.read blob with
   | some (policy, []) => some policy
