@@ -228,7 +228,7 @@ library PolicyValidator {
     /// @dev Pushes the issues of a loop and its body, dropping the body tests left without a target. Returns false when
     /// its array path does not compile or no body test is left.
     function _checkLoop(Walk memory walk, Rule memory loop, RuleLocation memory location) private pure returns (bool) {
-        Hint.Compiled memory compiled = Hint.compileLoop(walk.desc, loop.path);
+        Hint.Result memory compiled = Hint.compileLoop(walk.desc, loop.path);
         if (compiled.fault == Hint.FAULT_NOT_ARRAY) {
             walk.issues.push(ValidationIssue.quantifierOnNonArray(location, compiled.bound));
             return false;
@@ -255,7 +255,7 @@ library PolicyValidator {
                 path: test.path,
                 operator: test.operator
             });
-            if (_checkTest(walk, test, true, compiled.node, testLocation)) body[keptCount++] = test;
+            if (_checkTest(walk, test, true, compiled.nodeOffset, testLocation)) body[keptCount++] = test;
         }
         _truncate(body, keptCount);
         return keptCount != 0;
@@ -280,7 +280,7 @@ library PolicyValidator {
         if (test.scope == PF.SCOPE_CONTEXT) {
             typeCode = TypeRule.contextPropertyType(Be16.readUnchecked(test.path, 0));
         } else {
-            Hint.Compiled memory compiled =
+            Hint.Result memory compiled =
                 inBody ? Hint.compileTest(walk.desc, element, test.path) : Hint.compileTest(walk.desc, test.path);
             if (compiled.fault != Hint.FAULT_NONE) {
                 walk.issues.push(ValidationIssue.unnavigablePath(location, compiled.stepIndex, compiled.bound));
@@ -288,7 +288,7 @@ library PolicyValidator {
             }
             hintMatches = LibBytes.eq(compiled.hint, test.hint);
             if (!hintMatches) walk.issues.push(ValidationIssue.hintMismatch(location));
-            typeCode = uint8(walk.desc[compiled.node]);
+            typeCode = uint8(walk.desc[compiled.nodeOffset]);
         }
         // A test whose hint differs from its path's has constants sized to the hint's type, so it leaves the analysis.
         return _checkOperator(walk, test.operator, typeCode, location) && hintMatches;

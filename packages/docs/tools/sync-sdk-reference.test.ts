@@ -31,6 +31,24 @@ describe("renderFunctionSignature", () => {
     };
     expect(renderFunctionSignature(signature)).toBe("function arg(index: number, field?: number): ConstraintBuilder;");
   });
+
+  it("renders a readonly array parameter with its operator", () => {
+    const signature = {
+      name: "compileLoop",
+      parameters: [
+        {
+          name: "steps",
+          type: {
+            type: "typeOperator",
+            operator: "readonly",
+            target: { type: "array", elementType: { type: "intrinsic", name: "number" } },
+          },
+        },
+      ],
+      type: { type: "reference", name: "HintResult" },
+    };
+    expect(renderFunctionSignature(signature)).toBe("function compileLoop(steps: readonly number[]): HintResult;");
+  });
 });
 
 describe("renderPage (integration)", () => {

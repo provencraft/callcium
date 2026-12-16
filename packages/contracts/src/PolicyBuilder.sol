@@ -166,9 +166,9 @@ library PolicyBuilder {
         uint256 quantifierIndex = _quantifierIndex(path, depth);
 
         if (quantifierIndex == 0) {
-            Hint.Compiled memory compiled = Hint.compileTest(desc, path);
+            Hint.Result memory compiled = Hint.compileTest(desc, path);
             Hint.requireCompiled(compiled, path, 0);
-            bytes[] memory operators = _checkOperands(constraint, uint8(desc[compiled.node]));
+            bytes[] memory operators = _checkOperands(constraint, uint8(desc[compiled.nodeOffset]));
             for (uint256 i = 0; i < operators.length; ++i) {
                 _appendRule(draft, _test(PF.SCOPE_CALLDATA, path, operators[i]));
             }
@@ -178,12 +178,12 @@ library PolicyBuilder {
         // The quantifier splits the path into the array's path and the body test's path from the element.
         bytes memory arrayPath = LibBytes.slice(path, 0, quantifierIndex * PF.PATH_STEP_SIZE);
         bytes memory bodyPath = LibBytes.slice(path, (quantifierIndex + 1) * PF.PATH_STEP_SIZE, path.length);
-        Hint.Compiled memory loop = Hint.compileLoop(desc, arrayPath);
+        Hint.Result memory loop = Hint.compileLoop(desc, arrayPath);
         Hint.requireCompiled(loop, path, 0);
-        Hint.Compiled memory target = Hint.compileTest(desc, loop.node, bodyPath);
+        Hint.Result memory target = Hint.compileTest(desc, loop.nodeOffset, bodyPath);
         Hint.requireCompiled(target, path, quantifierIndex + 1);
 
-        bytes[] memory checked = _checkOperands(constraint, uint8(desc[target.node]));
+        bytes[] memory checked = _checkOperands(constraint, uint8(desc[target.nodeOffset]));
         BodyRule[] memory tests = new BodyRule[](checked.length);
         for (uint256 i = 0; i < checked.length; ++i) {
             tests[i] = BodyRule(PF.SCOPE_CALLDATA, bodyPath, "", checked[i]);

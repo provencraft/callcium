@@ -685,7 +685,7 @@ function normalizeOperator(operator: Uint8Array): Uint8Array {
 function loop(desc: Uint8Array, quantifier: QuantifierCode, arrayPath: Hex, tests: BodyRule[]): LoopRule {
   const steps = parsePathSteps(arrayPath);
   const compiled = Hint.requireCompiled(Hint.compileLoop(desc, steps), steps, 0);
-  const body = finish(desc, tests, compiled.node)
+  const body = finish(desc, tests, compiled.nodeOffset)
     .map(({ rule }) => rule)
     .filter((rule): rule is BodyRule => rule.scope !== Scope.LOOP);
   return { scope: Scope.LOOP, quantifier, path: arrayPath, body };
@@ -838,7 +838,7 @@ function keyedRule(desc: Uint8Array, rule: Rule, start?: number): Keyed {
     compiled.hint,
     be16(rule.body.length),
   );
-  const tests = rule.body.map((test) => testBytes(desc, test, compiled.node));
+  const tests = rule.body.map((test) => testBytes(desc, test, compiled.nodeOffset));
   return {
     rule,
     key: concatBytes(head, ...tests),
@@ -857,7 +857,7 @@ function testBytes(desc: Uint8Array, test: BodyRule, start?: number): Uint8Array
 
   const steps = parsePathSteps(test.path);
   const compiled = Hint.requireCompiled(Hint.compileTest(desc, steps, start), steps, 0);
-  const operator = writeOperator(hexToBytes(test.operator), desc[compiled.node]!);
+  const operator = writeOperator(hexToBytes(test.operator), desc[compiled.nodeOffset]!);
   return concatBytes(Uint8Array.of(Scope.CALLDATA, steps.length), path, compiled.hint, operator);
 }
 

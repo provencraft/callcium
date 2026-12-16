@@ -8,6 +8,7 @@
     "policy-coder",
     "path",
     "descriptor",
+    "hint",
     "bytes",
     "constants",
     "types",

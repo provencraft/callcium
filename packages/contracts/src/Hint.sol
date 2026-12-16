@@ -11,7 +11,7 @@ import { TypeCode } from "./TypeCode.sol";
 /// @notice Compiler of paths into the hints that address their targets in calldata.
 library Hint {
     /// @notice A compiled hint, or the fault that stopped its compilation.
-    struct Compiled {
+    struct Result {
         /// @dev The fault code, or `FAULT_NONE` when the path compiled.
         uint8 fault;
         /// @dev Index of the path step at fault.
@@ -21,7 +21,7 @@ library Hint {
         /// @dev The hint as the wire carries it.
         bytes hint;
         /// @dev Descriptor offset of the target node, or of a loop's element node.
-        uint256 node;
+        uint256 nodeOffset;
     }
 
     /// @dev State threaded through the walk of a path.
@@ -71,7 +71,7 @@ library Hint {
     /// @param desc The descriptor.
     /// @param path The encoded be16 path, its first step a parameter index.
     /// @return compiled The test hint and the target node, or the fault.
-    function compileTest(bytes memory desc, bytes memory path) internal pure returns (Compiled memory compiled) {
+    function compileTest(bytes memory desc, bytes memory path) internal pure returns (Result memory compiled) {
         Walk memory walk;
         compiled = _walkArguments(desc, path, walk);
         if (compiled.fault == FAULT_NONE) _finishTest(desc, walk, compiled);
@@ -89,7 +89,7 @@ library Hint {
     )
         internal
         pure
-        returns (Compiled memory compiled)
+        returns (Result memory compiled)
     {
         Walk memory walk;
         walk.entered = true;
@@ -102,7 +102,7 @@ library Hint {
     /// @param desc The descriptor.
     /// @param arrayPath The encoded be16 path of the array, its first step a parameter index.
     /// @return compiled The frame hint and the element node, or the fault.
-    function compileLoop(bytes memory desc, bytes memory arrayPath) internal pure returns (Compiled memory compiled) {
+    function compileLoop(bytes memory desc, bytes memory arrayPath) internal pure returns (Result memory compiled) {
         Walk memory walk;
         compiled = _walkArguments(desc, arrayPath, walk);
         if (compiled.fault != FAULT_NONE) return compiled;
@@ -121,14 +121,14 @@ library Hint {
         // forge-lint: disable-next-line(unsafe-typecast) bounded by the `DescriptorFormat` limits.
         bytes memory frame = abi.encodePacked(uint32(walk.delta), uint16(count), _arrayMeta(desc, walk.node, code));
         compiled.hint = bytes.concat(_header(walk), walk.hops, frame);
-        compiled.node = walk.node + DF.ARRAY_HEADER_SIZE;
+        compiled.nodeOffset = walk.node + DF.ARRAY_HEADER_SIZE;
     }
 
     /// @notice Reverts with the error that names `compiled`'s fault, if any.
     /// @param compiled The compilation result.
     /// @param path The path the steps of `compiled` index into.
     /// @param stepOffset The index in `path` of the first step `compiled` walked.
-    function requireCompiled(Compiled memory compiled, bytes memory path, uint256 stepOffset) internal pure {
+    function requireCompiled(Result memory compiled, bytes memory path, uint256 stepOffset) internal pure {
         uint8 fault = compiled.fault;
         if (fault == FAULT_NONE) return;
 
@@ -156,7 +156,7 @@ library Hint {
     )
         private
         pure
-        returns (Compiled memory compiled)
+        returns (Result memory compiled)
     {
         uint16 argIndex = Path.atUnchecked(path, 0);
         uint8 paramCount = Descriptor.paramCount(desc);
@@ -174,7 +174,7 @@ library Hint {
     )
         private
         pure
-        returns (Compiled memory compiled)
+        returns (Result memory compiled)
     {
         uint256 depth = Path.depth(path);
         for (uint256 stepIndex = firstStep; stepIndex < depth; ++stepIndex) {
@@ -217,7 +217,7 @@ library Hint {
 
     /// @dev Completes a test's hint at the walk's node: a dynamic target is entered, so the hint ends where its
     /// encoding starts.
-    function _finishTest(bytes memory desc, Walk memory walk, Compiled memory compiled) private pure {
+    function _finishTest(bytes memory desc, Walk memory walk, Result memory compiled) private pure {
         (uint8 code, bool isDynamic,,) = Descriptor.inspect(desc, walk.node);
         _enter(walk, isDynamic && !walk.entered);
 
@@ -225,11 +225,11 @@ library Hint {
         // forge-lint: disable-next-line(unsafe-typecast) bounded by `MAX_PARAMS` and `MAX_STATIC_WORDS`.
         bytes memory target = abi.encodePacked(uint32(walk.delta), targetMeta, code);
         compiled.hint = bytes.concat(_header(walk), walk.hops, target);
-        compiled.node = walk.node;
+        compiled.nodeOffset = walk.node;
     }
 
     /// @dev Returns a result carrying the fault.
-    function _fault(uint8 fault, uint256 stepIndex, uint256 bound) private pure returns (Compiled memory compiled) {
+    function _fault(uint8 fault, uint256 stepIndex, uint256 bound) private pure returns (Result memory compiled) {
         compiled.fault = fault;
         compiled.stepIndex = stepIndex;
         compiled.bound = bound;

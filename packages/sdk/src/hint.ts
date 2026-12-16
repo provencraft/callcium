@@ -11,19 +11,31 @@ import { CallciumError } from "./errors";
  * Why a path does not compile: an index past its count (parameter, tuple field or static array), a step into an
  * elementary node, or a loop over a non-array node.
  */
-export type HintFault = "PARAM_INDEX" | "TUPLE_FIELD" | "ARRAY_INDEX" | "NOT_COMPOSITE" | "NOT_ARRAY";
+export type HintFaultCode = "PARAM_INDEX" | "TUPLE_FIELD" | "ARRAY_INDEX" | "NOT_COMPOSITE" | "NOT_ARRAY";
 
-/** A compiled hint, and the descriptor offset of the target node or of a loop's element node. */
-export type CompiledHint = { hint: Uint8Array; node: number };
+/** A compiled hint, and where its target lies in the descriptor. */
+export type CompiledHint = {
+  /** The hint bytes, as a policy carries them. */
+  hint: Uint8Array;
+  /** Descriptor offset of the target node, or of a loop's element node. */
+  nodeOffset: number;
+};
 
-/**
- * The fault that stopped a compilation: the index of the step at fault, and the bound it broke (a parameter, field or
- * element count, or a type code).
- */
-export type HintFaultResult = { fault: HintFault; stepIndex: number; bound: number };
+/** The fault that stopped a compilation. */
+export type HintFault = {
+  /** Why the path does not compile. */
+  fault: HintFaultCode;
+  /** Index of the step at fault in the steps compiled, or their count when a loop's path ends on a non-array node. */
+  stepIndex: number;
+  /**
+   * The bound the faulting step broke: a parameter, field or element count. For `NOT_COMPOSITE` and `NOT_ARRAY`, the
+   * type code of the node the step met.
+   */
+  bound: number;
+};
 
 /** A compiled hint, or the fault that stopped its compilation. */
-export type Compiled = CompiledHint | HintFaultResult;
+export type HintResult = CompiledHint | HintFault;
 
 /** State threaded through the walk of a path. */
 type Walk = {
@@ -45,8 +57,12 @@ type Walk = {
  * Compile a test's hint for `steps`. Without `element`, the path starts at the arguments and its first step is a
  * parameter index. Given `element`, the path starts at the loop element whose node lies there, and an empty path
  * is the element itself.
+ * @param desc - The descriptor bytes.
+ * @param steps - The path as step values, relative to the element when `element` is given.
+ * @param element - Descriptor offset of a loop element's node, as the `nodeOffset` of a `compileLoop` result gives it.
+ * @returns The test hint and the descriptor offset of the target node, or the fault that stopped the compilation.
  */
-function compileTest(desc: Uint8Array, steps: readonly number[], element?: number): Compiled {
+function compileTest(desc: Uint8Array, steps: readonly number[], element?: number): HintResult {
   const walk: Walk = { hops: [], delta: 0, entered: true, node: element ?? 0 };
   const fault = element === undefined ? walkArguments(desc, steps, walk) : walkSteps(desc, steps, 0, walk);
   if (fault !== undefined) return fault;
@@ -61,11 +77,17 @@ function compileTest(desc: Uint8Array, steps: readonly number[], element?: numbe
   writeBE32(hint, offset, walk.delta);
   writeBE16(hint, offset + PF.HINT_TARGET_META_OFFSET, targetMeta);
   hint[offset + PF.HINT_TARGET_TYPECODE_OFFSET] = target.typeCode;
-  return { hint, node: walk.node };
+  return { hint, nodeOffset: walk.node };
 }
 
-/** Compile a loop's hint for the array at `steps` from the arguments, the first step a parameter index. */
-function compileLoop(desc: Uint8Array, steps: readonly number[]): Compiled {
+/**
+ * Compile a loop's hint for the array at `steps` from the arguments, the first step a parameter index.
+ * @param desc - The descriptor bytes.
+ * @param steps - The path of the array as step values.
+ * @returns The frame hint and the descriptor offset of the array's element node, or the fault that stopped the
+ * compilation.
+ */
+function compileLoop(desc: Uint8Array, steps: readonly number[]): HintResult {
   const walk: Walk = { hops: [], delta: 0, entered: true, node: 0 };
   const fault = walkArguments(desc, steps, walk);
   if (fault !== undefined) return fault;
@@ -86,7 +108,7 @@ function compileLoop(desc: Uint8Array, steps: readonly number[]): Compiled {
   writeBE32(hint, offset, walk.delta);
   writeBE16(hint, offset + PF.HINT_FRAME_COUNT_OFFSET, count);
   writeBE16(hint, offset + PF.HINT_FRAME_META_OFFSET, arrayMeta(desc, walk.node, array.typeCode));
-  return { hint, node: Descriptor.arrayElementOffset(walk.node) };
+  return { hint, nodeOffset: Descriptor.arrayElementOffset(walk.node) };
 }
 
 /**
@@ -94,9 +116,13 @@ function compileLoop(desc: Uint8Array, steps: readonly number[]): Compiled {
  * @param compiled - The compilation result.
  * @param steps - The path the steps of `compiled` index into.
  * @param stepOffset - The index in `steps` of the first step `compiled` walked.
- * @throws {CallciumError} When the path does not compile.
+ * @returns The compiled hint.
+ * @throws {CallciumError} With code `PARAM_INDEX_OUT_OF_BOUNDS`, `TUPLE_FIELD_OUT_OF_BOUNDS` or
+ * `STATIC_ARRAY_INDEX_OUT_OF_BOUNDS` when a step indexes past its count.
+ * @throws {CallciumError} With code `NOT_COMPOSITE` when a step descends into an elementary type.
+ * @throws {CallciumError} With code `QUANTIFIER_ON_NON_ARRAY` when a loop's path ends on a non-array node.
  */
-function requireCompiled(compiled: Compiled, steps: readonly number[], stepOffset: number): CompiledHint {
+function requireCompiled(compiled: HintResult, steps: readonly number[], stepOffset: number): CompiledHint {
   if (!("fault" in compiled)) return compiled;
   const stepIndex = stepOffset + compiled.stepIndex;
   const step = steps[stepIndex];
@@ -133,7 +159,7 @@ function requireCompiled(compiled: Compiled, steps: readonly number[], stepOffse
  * Walk `steps` from the arguments, whose encoding starts at the base. The first step selects a parameter, whose head
  * lies past the heads of the parameters before it.
  */
-function walkArguments(desc: Uint8Array, steps: readonly number[], walk: Walk): HintFaultResult | undefined {
+function walkArguments(desc: Uint8Array, steps: readonly number[], walk: Walk): HintFault | undefined {
   const argIndex = steps[0]!;
   const paramCount = Descriptor.paramCount(desc);
   if (argIndex >= paramCount) return { fault: "PARAM_INDEX", stepIndex: 0, bound: paramCount };
@@ -145,12 +171,7 @@ function walkArguments(desc: Uint8Array, steps: readonly number[], walk: Walk): 
 }
 
 /** Walk the steps from `firstStep` on, each into the field or element of the current node. */
-function walkSteps(
-  desc: Uint8Array,
-  steps: readonly number[],
-  firstStep: number,
-  walk: Walk,
-): HintFaultResult | undefined {
+function walkSteps(desc: Uint8Array, steps: readonly number[], firstStep: number, walk: Walk): HintFault | undefined {
   for (let stepIndex = firstStep; stepIndex < steps.length; stepIndex++) {
     const step = steps[stepIndex]!;
     const node = Descriptor.inspect(desc, walk.node);

@@ -1,0 +1,105 @@
+---
+title: "Hint"
+description: "Compile paths into the hints that address their targets in calldata."
+---
+
+## Hint
+
+Compile paths into the hints that address their targets in calldata.
+
+[Git Source](https://github.com/provencraft/callcium/blob/main/packages/sdk/src/hint.ts#L258)
+
+### Methods
+
+### compileTest
+
+Compile a test's hint for `steps`. Without `element`, the path starts at the arguments and its first step is a
+parameter index. Given `element`, the path starts at the loop element whose node lies there, and an empty path
+is the element itself.
+
+```ts
+function compileTest(desc: Uint8Array, steps: readonly number[], element?: number): HintResult;
+```
+
+**Parameters**
+
+| Name | Type | Description |
+| --- | --- | --- |
+| `desc` | `Uint8Array` | The descriptor bytes. |
+| `steps` | `readonly number[]` | The path as step values, relative to the element when `element` is given. |
+| `element` | `number` | Descriptor offset of a loop element's node, as the `nodeOffset` of a `compileLoop` result gives it. |
+
+**Returns**
+
+`HintResult` — The test hint and the descriptor offset of the target node, or the fault that stopped the compilation.
+
+### compileLoop
+
+Compile a loop's hint for the array at `steps` from the arguments, the first step a parameter index.
+
+```ts
+function compileLoop(desc: Uint8Array, steps: readonly number[]): HintResult;
+```
+
+**Parameters**
+
+| Name | Type | Description |
+| --- | --- | --- |
+| `desc` | `Uint8Array` | The descriptor bytes. |
+| `steps` | `readonly number[]` | The path of the array as step values. |
+
+**Returns**
+
+`HintResult` — The frame hint and the descriptor offset of the array's element node, or the fault that stopped the
+compilation.
+
+### requireCompiled
+
+Return the compiled hint, or throw the error that names `compiled`'s fault.
+
+```ts
+function requireCompiled(compiled: HintResult, steps: readonly number[], stepOffset: number): CompiledHint;
+```
+
+**Parameters**
+
+| Name | Type | Description |
+| --- | --- | --- |
+| `compiled` | `HintResult` | The compilation result. |
+| `steps` | `readonly number[]` | The path the steps of `compiled` index into. |
+| `stepOffset` | `number` | The index in `steps` of the first step `compiled` walked. |
+
+**Returns**
+
+`CompiledHint` — The compiled hint.
+
+## Types
+
+### HintResult
+
+A compiled hint, or the fault that stopped its compilation.
+
+[Git Source](https://github.com/provencraft/callcium/blob/main/packages/sdk/src/hint.ts#L38)
+<auto-type-table path="../../../../../sdk/src/hint.ts" name="HintResult" />
+
+### CompiledHint
+
+A compiled hint, and where its target lies in the descriptor.
+
+[Git Source](https://github.com/provencraft/callcium/blob/main/packages/sdk/src/hint.ts#L17)
+<auto-type-table path="../../../../../sdk/src/hint.ts" name="CompiledHint" />
+
+### HintFault
+
+The fault that stopped a compilation.
+
+[Git Source](https://github.com/provencraft/callcium/blob/main/packages/sdk/src/hint.ts#L25)
+<auto-type-table path="../../../../../sdk/src/hint.ts" name="HintFault" />
+
+### HintFaultCode
+
+Why a path does not compile: an index past its count (parameter, tuple field or static array), a step into an
+elementary node, or a loop over a non-array node.
+
+[Git Source](https://github.com/provencraft/callcium/blob/main/packages/sdk/src/hint.ts#L14)
+<auto-type-table path="../../../../../sdk/src/hint.ts" name="HintFaultCode" />

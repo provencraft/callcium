@@ -391,9 +391,9 @@ library PolicyCoder {
         pure
         returns (Rule memory loop)
     {
-        Hint.Compiled memory compiled = Hint.compileLoop(desc, arrayPath);
+        Hint.Result memory compiled = Hint.compileLoop(desc, arrayPath);
         Hint.requireCompiled(compiled, arrayPath, 0);
-        Keyed[] memory finished = _finish(desc, tests, compiled.node);
+        Keyed[] memory finished = _finish(desc, tests, compiled.nodeOffset);
 
         loop.scope = PF.SCOPE_LOOP;
         loop.quantifier = quantifier;
@@ -552,7 +552,7 @@ library PolicyCoder {
             return keyed;
         }
 
-        Hint.Compiled memory compiled = Hint.compileLoop(desc, rule.path);
+        Hint.Result memory compiled = Hint.compileLoop(desc, rule.path);
         Hint.requireCompiled(compiled, rule.path, 0);
         BodyRule[] memory body = rule.body;
         // forgefmt: disable-next-item
@@ -564,7 +564,7 @@ library PolicyCoder {
         keyed.content = head;
         for (uint256 bodyIndex = 0; bodyIndex < body.length; ++bodyIndex) {
             BodyRule memory test = body[bodyIndex];
-            bytes memory testBytes = _testBytes(desc, test.scope, test.path, test.operator, compiled.node);
+            bytes memory testBytes = _testBytes(desc, test.scope, test.path, test.operator, compiled.nodeOffset);
             keyed.key = bytes.concat(keyed.key, testBytes);
             keyed.content = bytes.concat(keyed.content, bytes2(_u16(testBytes.length + PF.RULE_SIZE_SIZE)), testBytes);
         }
@@ -588,10 +588,10 @@ library PolicyCoder {
             return abi.encodePacked(PF.SCOPE_CONTEXT, CONTEXT_PATH_DEPTH, contextPropertyId, contextOperator);
         }
 
-        Hint.Compiled memory compiled =
+        Hint.Result memory compiled =
             start == ARGUMENTS ? Hint.compileTest(desc, path) : Hint.compileTest(desc, start, path);
         Hint.requireCompiled(compiled, path, 0);
-        (uint8 typeCode,,,) = Descriptor.inspect(desc, compiled.node);
+        (uint8 typeCode,,,) = Descriptor.inspect(desc, compiled.nodeOffset);
         bytes memory calldataOperator = _writeOperator(operator, typeCode);
         return bytes.concat(bytes1(PF.SCOPE_CALLDATA), _depth(path), path, compiled.hint, calldataOperator);
     }

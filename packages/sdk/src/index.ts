@@ -31,6 +31,8 @@ export { PolicyEnforcer } from "./policy-enforcer";
 
 export { hexToBytes, bytesToHex } from "./bytes";
 export { DescriptorCoder } from "./descriptor-coder";
+export { Hint } from "./hint";
+export type { CompiledHint, HintFault, HintFaultCode, HintResult } from "./hint";
 
 ///////////////////////////////////////////////////////////////////////////
 // Constants

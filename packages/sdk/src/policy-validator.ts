@@ -148,7 +148,7 @@ function checkTest(
     }
     hintMatches = bytesToHex(compiled.hint) === test.hint;
     if (!hintMatches) issues.push(ValidationIssue.hintMismatch(location));
-    typeCode = desc[compiled.node]!;
+    typeCode = desc[compiled.nodeOffset]!;
   }
   // A test whose hint differs from its path's has constants sized to the hint's type, so it leaves the analysis.
   return checkOperator(test, typeCode, location, issues) && hintMatches ? test : undefined;
@@ -183,7 +183,7 @@ function checkLoop(desc: Uint8Array, loop: LoopRule, location: RuleLocation, iss
   const body: BodyRule[] = [];
   loop.body.forEach((test, bodyRuleIndex) => {
     const testLocation = { ...location, bodyRuleIndex, scope: test.scope, path: test.path, operator: test.operator };
-    const kept = checkTest(desc, test, compiled.node, testLocation, issues);
+    const kept = checkTest(desc, test, compiled.nodeOffset, testLocation, issues);
     if (kept !== undefined) body.push(kept);
   });
   return body.length === 0 ? undefined : { ...loop, body };

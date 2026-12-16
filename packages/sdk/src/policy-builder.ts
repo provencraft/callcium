@@ -256,7 +256,7 @@ export class PolicyBuilder {
 
     if (quantifierIndex === undefined) {
       const target = Hint.requireCompiled(Hint.compileTest(desc, steps), steps, 0);
-      for (const operator of checkOperands(constraint, desc[target.node]!)) {
+      for (const operator of checkOperands(constraint, desc[target.nodeOffset]!)) {
         this.currentGroup().push({ scope: Scope.CALLDATA, path: constraint.path, operator });
       }
       return;
@@ -266,10 +266,10 @@ export class PolicyBuilder {
     const arraySteps = steps.slice(0, quantifierIndex);
     const bodySteps = steps.slice(quantifierIndex + 1);
     const loop = Hint.requireCompiled(Hint.compileLoop(desc, arraySteps), steps, 0);
-    const target = Hint.requireCompiled(Hint.compileTest(desc, bodySteps, loop.node), steps, quantifierIndex + 1);
+    const target = Hint.requireCompiled(Hint.compileTest(desc, bodySteps, loop.nodeOffset), steps, quantifierIndex + 1);
 
     const bodyPath = encodePath(bodySteps);
-    const tests: BodyRule[] = checkOperands(constraint, desc[target.node]!).map((operator) => ({
+    const tests: BodyRule[] = checkOperands(constraint, desc[target.nodeOffset]!).map((operator) => ({
       scope: Scope.CALLDATA,
       path: bodyPath,
       operator,

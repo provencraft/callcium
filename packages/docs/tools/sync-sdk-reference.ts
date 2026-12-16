@@ -80,6 +80,17 @@ export const ASSEMBLY_MAP: Record<string, PageSpec> = {
     description: "Encode ABI type strings into binary descriptors, inspect them, and read the type strings back.",
     sections: { primary: ["DescriptorCoder"], helpers: [], types: [] },
   },
+  hint: {
+    title: "Hint",
+    description: "Compile paths into the hints that address their targets in calldata.",
+    sections: {
+      primary: ["Hint"],
+      helpers: [],
+      types: ["HintResult", "CompiledHint", "HintFault", "HintFaultCode"],
+    },
+    autoTypeTable: true,
+    autoTypeTableSource: "hint.ts",
+  },
   bytes: {
     title: "Bytes",
     description: "Convert between 0x-prefixed hex strings and byte arrays.",
@@ -244,6 +255,8 @@ interface TypeDocType {
   declaration?: TypeDocReflection;
   head?: string;
   tail?: [TypeDocType, string][];
+  operator?: string;
+  target?: TypeDocType;
 }
 
 interface TypeDocParam {
@@ -341,6 +354,8 @@ function renderType(t: TypeDocType | undefined): string {
       return (t.types ?? []).map(renderType).join(" & ");
     case "reflection":
       return "object";
+    case "typeOperator":
+      return `${t.operator ?? ""} ${renderType(t.target)}`.trim();
     case "templateLiteral": {
       const spans = (t.tail ?? []).map(([inner, literal]) => `\${${renderType(inner)}}${literal}`).join("");
       return `\`${t.head ?? ""}${spans}\``;
